@@ -538,7 +538,7 @@ public final class DamsonSession: ObservableObject {
         }
     }
 
-    /// Cursor positioning CSIs (CUU/CUD/CUF/CUB/CNL/CPL/CUP/CHA/HPA/VPA).
+    /// Cursor positioning CSIs (CUU/CUD/CUF/CUB/CNL/CPL/CUP/CHA/HPA/VPA/CHT/CBT).
     private func applyCursorCSI(_ finalByte: UInt8, p1: Int, params: [Int]) -> Bool {
         switch finalByte {
         case 0x41: grid.cursorUp(p1)        // A — CUU
@@ -562,12 +562,18 @@ public final class DamsonSession: ObservableObject {
             grid.setCursorColumn(p1)
         case 0x64:                          // d — VPA: move to absolute row
             grid.setCursorRow(p1)
+        case 0x49: grid.tabForward(p1)      // I — CHT: forward n tab stops
+        case 0x5A:                          // Z — CBT: back n tab stops.
+            // Bubble Tea's renderer picks this whenever it is the shortest way along a row;
+            // dropped, the text that follows lands where the cursor was, runs into the
+            // margin and wraps, and every later frame is drawn a row low.
+            grid.tabBackward(p1)
         default: return false
         }
         return true
     }
 
-    /// Erase / insert / delete / scroll CSIs (ED/EL/ECH/IL/DL/ICH/DCH/SU/SD).
+    /// Erase / insert / delete / scroll / repeat CSIs (ED/EL/ECH/IL/DL/ICH/DCH/SU/SD/REP).
     private func applyEditCSI(_ finalByte: UInt8, p1: Int, params: [Int]) -> Bool {
         switch finalByte {
         case 0x4A:                          // J — ED
@@ -583,13 +589,14 @@ public final class DamsonSession: ObservableObject {
         case 0x50: grid.deleteChars(p1)       // P — DCH: delete n cells
         case 0x53: grid.scrollUp(count: p1)   // S — SU
         case 0x54: grid.scrollDown(count: p1) // T — SD
+        case 0x62: grid.repeatLastChar(p1)    // b — REP: the preceding character n more times
         default: return false
         }
         return true
     }
 
     /// State-setting CSIs that have no program response: save/restore cursor (SC/RC),
-    /// scroll region (DECSTBM), cursor shape (DECSCUSR).
+    /// scroll region (DECSTBM), cursor shape (DECSCUSR), tab stops (TBC/DECST8C).
     private func applyStateCSI(_ finalByte: UInt8, params: [Int], intermediates: [UInt8],
                                privateMarker: UInt8?) -> Bool {
         switch finalByte {
@@ -616,6 +623,8 @@ public final class DamsonSession: ObservableObject {
             grid.setCursorShape(shape)
         case 0x67:                          // g — TBC (tab clear)
             if privateMarker == nil { applyTabClear(params) }
+        case 0x57:                          // W — DECST8C (`CSI ? 5 W`): default tab stops
+            if privateMarker == 0x3F, params.first == 5 { grid.resetTabStops() }
         default: return false
         }
         return true
@@ -627,6 +636,7 @@ public final class DamsonSession: ObservableObject {
         func report(_ on: Bool) -> Int { on ? 1 : 2 }
         guard isPrivate else { return mode == 4 ? report(grid.insertMode) : 0 }   // IRM
         switch mode {
+        case 7: return report(grid.autoWrap)
         case 25: return report(grid.cursorVisible)
         case 47, 1047, 1049: return report(grid.isAltScreenActive)
         case 1000, 1002, 1003: return report(mouseReportingMode == mode)
@@ -711,6 +721,8 @@ public final class DamsonSession: ObservableObject {
         guard privateMarker == 0x3F else { return }
         for p in params where p > 0 {
             switch p {
+            case 7:
+                grid.setAutoWrap(set)
             case 25:
                 grid.setCursorVisible(set)
             case 47, 1047, 1049:
