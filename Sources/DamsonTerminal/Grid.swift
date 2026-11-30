@@ -21,6 +21,15 @@ public final class Grid {
     /// set right after a cell lands in the last column; the next printable moves the cursor down.
     private var pendingWrap: Bool = false
 
+    /// DECAWM (`CSI ? 7 h/l`). On, a character past the right margin starts the next row.
+    /// Off, the cursor stays on the margin and each further character replaces the last cell —
+    /// a cell-diffing renderer (Bubble Tea) switches it off around every row it draws so that
+    /// filling the last column can never move the cursor down.
+    public private(set) var autoWrap: Bool = true
+
+    /// The last character written, for REP (`CSI n b`).
+    private var lastPrintedChar: Character?
+
     /// Cursor visibility, toggled by DECTCEM (`\e[?25h` / `\e[?25l`).
     /// Used by shells that briefly hide the cursor while drawing the prompt.
     public private(set) var cursorVisible: Bool = true
@@ -46,7 +55,7 @@ public final class Grid {
 
     /// Horizontal tab stops (0-based columns). Defaults to every 8th column; HTS (`ESC H`)
     /// sets one at the cursor, TBC (`CSI g` / `CSI 3 g`) clears one / all.
-    private var tabStops: Set<Int> = Set(stride(from: 8, through: 1000, by: 8))
+    private var tabStops: Set<Int> = defaultTabStops
 
     /// Cursor + pen snapshot saved by DECSC/DECRC (or CSI s/u).
     /// Each buffer (primary/alt) needs its own saved state — included in the alt screen snapshot.
@@ -226,9 +235,13 @@ public final class Grid {
               cursorCol >= 0, cursorCol < cols else { return }
 
         let wide = Cell.isWide(ch)
+        lastPrintedChar = ch
 
         // A wide char landing on the last column leaves that cell blank and wraps to the next line.
+        // With autowrap off there is no next line to go to and half a glyph cannot be drawn:
+        // it is dropped, and the cursor stays where it was.
         if wide && cursorCol == cols - 1 {
+            guard autoWrap else { return }
             // Mark as a layout filler — keeps reflow from wrongly splicing this cell
             // in as content when rejoining logical lines (distinct from a content space).
             cells[cursorRow][cursorCol] = Cell.wideSpacer(attrs: pen)
@@ -266,12 +279,27 @@ public final class Grid {
 
         let advance = wide ? 2 : 1
         if cursorCol + advance >= cols {
-            pendingWrap = true
+            pendingWrap = autoWrap
             cursorCol = cols - 1
         } else {
             cursorCol += advance
         }
         bumpVersion()
+    }
+
+    /// REP (`CSI n b`) — write the preceding character `count` more times.
+    public func repeatLastChar(_ count: Int) {
+        guard let ch = lastPrintedChar else { return }
+        // A program can ask for any count; more than a screenful only scrolls copies away.
+        for _ in 0..<min(max(count, 0), cols * rows) { putChar(ch) }
+    }
+
+    /// DECAWM toggle. A wrap armed by the last character does not outlive the switch: with
+    /// autowrap off nothing wraps, and turning it back on must not wrap a row that was
+    /// filled while it was off.
+    public func setAutoWrap(_ on: Bool) {
+        autoWrap = on
+        pendingWrap = false
     }
 
     /// Just before overwriting `(row,col)`, blank the partner cell of any wide char
@@ -414,10 +442,31 @@ public final class Grid {
     /// TBC 3 (`CSI 3 g`) — clear every tab stop.
     public func clearAllTabStops() { tabStops.removeAll() }
 
-    /// HT (`\t`) — move the cursor to the next tab stop, or the right margin if none.
-    public func tabForward() {
-        let next = tabStops.filter { $0 > cursorCol }.min().map { min($0, cols - 1) } ?? (cols - 1)
-        cursorCol = min(max(next, 0), cols - 1)
+    /// DECST8C (`CSI ? 5 W`) — put a tab stop back on every eighth column.
+    public func resetTabStops() { tabStops = Self.defaultTabStops }
+
+    private static let defaultTabStops = Set(stride(from: 8, through: 1000, by: 8))
+
+    /// HT (`\t`) / CHT (`CSI n I`) — move the cursor forward `count` tab stops, resting on
+    /// the right margin once there are no more.
+    public func tabForward(_ count: Int = 1) {
+        var col = cursorCol
+        for _ in 0..<max(count, 1) where col < cols - 1 {
+            col = tabStops.filter { $0 > col }.min().map { min($0, cols - 1) } ?? (cols - 1)
+        }
+        cursorCol = min(max(col, 0), cols - 1)
+        pendingWrap = false
+        bumpVersion()
+    }
+
+    /// CBT (`CSI n Z`) — move the cursor back `count` tab stops, resting on the first column
+    /// once there are no more.
+    public func tabBackward(_ count: Int = 1) {
+        var col = cursorCol
+        for _ in 0..<max(count, 1) where col > 0 {
+            col = tabStops.filter { $0 < col }.max() ?? 0
+        }
+        cursorCol = min(max(col, 0), cols - 1)
         pendingWrap = false
         bumpVersion()
     }
@@ -1347,7 +1396,9 @@ public final class Grid {
         currentHyperlink = nil
         cursorVisible = true
         insertMode = false
-        tabStops = Set(stride(from: 8, through: 1000, by: 8))
+        autoWrap = true
+        lastPrintedChar = nil
+        tabStops = Self.defaultTabStops
         bumpVersion()
     }
 
