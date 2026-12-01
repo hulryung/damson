@@ -132,12 +132,12 @@ public final class PTYHost: SessionIOBackend {
     /// natural backpressure with bounded memory, instead of an unbounded main-queue
     /// backlog that freezes the UI.
     private static let maxPendingBytes = 2 * 1024 * 1024
-    /// Max bytes handed to the consumer per drain (one main-runloop turn). This bounds the
-    /// VTParser time spent per turn, so UI events interleave at a steady cadence no matter
-    /// how fast the child produces output — without it, a single drain could carry the whole
-    /// 2MB backlog and stall the UI for however long that takes to parse. The remainder is
-    /// rescheduled onto the next turn.
-    private static let maxDrainBytes = 128 * 1024
+    // Tune the next batch to the observed synchronous consumer cost. Short scrolling
+    // lines can take substantially longer per byte than ordinary printable output.
+    private static let drainBudget: TimeInterval = 0.003
+    private static let minDrainBytes = 6 * 1024
+    private static let maxDrainBytes = 32 * 1024
+    private var drainBytes = PTYHost.minDrainBytes  // main thread only
 
     public init() {}
 
@@ -747,34 +747,44 @@ public final class PTYHost: SessionIOBackend {
         }
     }
 
-    /// Main-thread side: deliver up to `maxDrainBytes` of the buffer as one chunk. If more
-    /// remains, keep `drainScheduled` set and re-arm a drain on the NEXT runloop turn — UI
-    /// events get serviced in between, which is what keeps the app responsive while a flood
-    /// is being parsed at full speed.
     private func drainPendingOutput() {
         pendingLock.lock()
         let available = pendingOutput.count - drainOffset
-        let take = min(available, Self.maxDrainBytes)
+        let take = min(available, drainBytes)
         let start = pendingOutput.startIndex + drainOffset
         let chunk = pendingOutput.subdata(in: start..<(start + take))
         drainOffset += take
         if drainOffset >= pendingOutput.count {
-            // Fully drained — reset with no memmove.
             pendingOutput.removeAll(keepingCapacity: true)
             drainOffset = 0
-            drainScheduled = false
-        } else {
-            // Compact the delivered prefix only once it's at least as large as the
-            // remaining tail: the memmove then costs ≤ (bytes since last compaction),
-            // i.e. amortized O(1) per byte instead of O(n) every drain.
-            if drainOffset >= pendingOutput.count - drainOffset {
-                pendingOutput.removeFirst(drainOffset)
-                drainOffset = 0
-            }
-            DispatchQueue.main.async { [weak self] in self?.drainPendingOutput() }
+        } else if drainOffset >= pendingOutput.count - drainOffset {
+            pendingOutput.removeFirst(drainOffset)
+            drainOffset = 0
         }
         pendingLock.unlock()
-        if !chunk.isEmpty { onData?(chunk) }
+
+        if !chunk.isEmpty {
+            let startTime = ProcessInfo.processInfo.systemUptime
+            onData?(chunk)
+            let elapsed = ProcessInfo.processInfo.systemUptime - startTime
+            if elapsed > Self.drainBudget {
+                drainBytes = max(Self.minDrainBytes, drainBytes / 2)
+            } else if elapsed < Self.drainBudget / 2, take == drainBytes {
+                drainBytes = min(Self.maxDrainBytes, drainBytes * 2)
+            }
+        }
+
+        // Include bytes that arrived during parsing. Keep just one drain armed
+        // and give AppKit a chance to dispatch keyboard events between batches.
+        pendingLock.lock()
+        let hasMore = pendingOutput.count > drainOffset
+        drainScheduled = hasMore
+        pendingLock.unlock()
+        if hasMore {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .microseconds(500)) { [weak self] in
+                self?.drainPendingOutput()
+            }
+        }
     }
 
     private func startWaiting() {

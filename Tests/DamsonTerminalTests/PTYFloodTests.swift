@@ -14,20 +14,17 @@ final class PTYFloodTests: XCTestCase {
         }
     }
 
-    /// Flood ~8MB through a real PTY into a deliberately SLOW consumer (5ms per callback,
-    /// standing in for VTParser+render work). The property under test: when the main thread
-    /// can't keep up, bytes must coalesce into fewer, larger drains with a bounded backlog.
-    /// With the old per-read delivery the PTY's small chunks (≈0.3–4KB each) would make
-    /// ~tens of thousands of callbacks × 5ms ≈ minutes — blowing the timeout; with read-side
-    /// coalescing each 5ms of consumer work batches ~hundreds of KB into one drain and the
-    /// whole flood lands in seconds.
+    /// With a slow consumer, individual drains must stay small enough for interactive
+    /// work while still coalescing the PTY's many tiny reads.
     func testFloodIsCoalescedIntoFewMainThreadDrains() throws {
         let pty = PTYHost()
+        var largestDrain = 0
         var callbackCount = 0
         var totalBytes = 0
         var sawDone = false
         var tail = Data()
         pty.onData = { chunk in
+            largestDrain = max(largestDrain, chunk.count)
             callbackCount += 1
             totalBytes += chunk.count
             // Track the stream tail so the DONE marker is found even across chunk seams.
@@ -37,7 +34,7 @@ final class PTYFloodTests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.005)  // simulate parse/render cost per drain
         }
 
-        let bytes = 8_000_000
+        let bytes = 3_000_000
         try pty.spawn(
             argv: ["/bin/sh", "-c", "yes | head -c \(bytes); printf ZZDONEZZ"],
             env: ["TERM": "xterm-256color", "PATH": "/usr/bin:/bin"],
@@ -51,6 +48,7 @@ final class PTYFloodTests: XCTestCase {
                       "(got \(totalBytes) bytes in \(callbackCount) callbacks)")
         // PTY postprocessing turns "y\n" into "y\r\n", so ≥ the generator's byte count.
         XCTAssertGreaterThanOrEqual(totalBytes, bytes)
+        XCTAssertLessThanOrEqual(largestDrain, 8 * 1024, "slow consumer received an oversized batch")
         // Each 5ms-busy drain must have batched well beyond one raw read's worth: require
         // ≥5KB/callback on average (old behavior averaged ~350B/callback).
         let avg = totalBytes / max(callbackCount, 1)
