@@ -86,7 +86,7 @@ final class CompactTabBarView: NSView {
     // events never reach the window's titlebar drag machinery.
     private var reorderModeActive = false
     private var draggingIndex: Int?
-    private var lastGapTarget: Int?   // insertion slot currently shown, to animate only on change
+    private var dragOffset: CGFloat = 0
     private var eventMonitor: Any?
     // The window server handles titlebar drag-to-move from the draggable region,
     // before our monitor sees leftMouseDragged. Pinning isMovable=false for the
@@ -111,8 +111,6 @@ final class CompactTabBarView: NSView {
     private let hardMinHeaderWidth: CGFloat = 26
     /// How much every group header is shrunk this pass so the row fits. 1 = no squeeze.
     private var headerScale: CGFloat = 1
-    /// Where the dragged tab settles on drop — the slot the gap opened at.
-    private var dragDropX: CGFloat?
     /// True while the grabbed tab is being held outside the bar, so the release moves it to
     /// another window instead of reordering the row.
     private var draggedOut = false
@@ -206,6 +204,8 @@ final class CompactTabBarView: NSView {
             needsLayout = true
             return
         }
+        draggingIndex = nil
+        draggedOut = false
         tabButtons.forEach { $0.removeFromSuperview() }
         tabButtons.removeAll()
         for (i, title) in titles.enumerated() {
@@ -398,79 +398,43 @@ final class CompactTabBarView: NSView {
         return restingX[i]
     }
 
-    /// Move a tab to a new x. View-backed layers have implicit animation
-    /// disabled, so `animator().frame` is unreliable here; we set the model
-    /// frame and add an explicit position animation from the current
-    /// presentation point (smooth even if a prior slide was mid-flight).
-    private func moveTab(_ view: NSView, toX x: CGFloat, animated: Bool) {
-        let tabY = (bounds.height - tabHeight) / 2
-        let newFrame = NSRect(x: x, y: tabY, width: perTab, height: tabHeight)
-        guard animated, let layer = view.layer else {
-            view.frame = newFrame
-            return
-        }
-        let from = layer.presentation()?.position ?? layer.position
-        view.frame = newFrame
-        let anim = CABasicAnimation(keyPath: "position")
-        anim.fromValue = NSValue(point: NSPoint(x: from.x, y: from.y))
-        anim.toValue = NSValue(point: NSPoint(x: layer.position.x, y: layer.position.y))
-        anim.duration = 0.16
-        anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        layer.add(anim, forKey: "reorderSlide")
+    /// The model is already in its final order. Animate the remaining horizontal
+    /// distance from where this tab was visible when the mouse was released.
+    private func settle(_ button: TabButton, fromX: CGFloat) {
+        guard let layer = button.layer else { return }
+        layer.removeAnimation(forKey: "reorderSlide")
+        let offset = fromX - button.frame.minX
+        guard abs(offset) > 0.5, Motion.enabled else { return }
+        let spring = CASpringAnimation(keyPath: "position.x")
+        spring.isAdditive = true
+        spring.fromValue = offset
+        spring.toValue = 0
+        spring.mass = 1
+        spring.stiffness = 520
+        spring.damping = 38
+        spring.duration = spring.settlingDuration
+        layer.add(spring, forKey: "reorderSlide")
     }
 
     private func beginDrag(_ idx: Int) {
         guard idx < tabButtons.count else { return }
         draggingIndex = idx
         dragTargetIndex = idx
-        lastGapTarget = idx
+        dragOffset = 0
+        draggedOut = false
+        for button in tabButtons { button.layer?.removeAnimation(forKey: "reorderSlide") }
         let btn = tabButtons[idx]
         btn.layer?.zPosition = 10   // float above its neighbors
         btn.setGrabbed(true)
+        layoutSeparators()
     }
 
-    /// `dx` is the cursor offset from where this tab was grabbed, supplied by
-    /// TabButton's responder-chain drag. The grabbed tab tracks the cursor; the
-    /// neighbors glide to open a gap at the insertion slot.
     /// The width a group header takes on the row this pass. One definition, used by both the
     /// layout pass and the drag, so a dragged tab's gap cannot land somewhere the layout
     /// would not have put it.
     private func headerWidth(at index: Int) -> CGFloat {
         guard let header = groupHeaders[index] else { return 0 }
         return max(hardMinHeaderWidth, (header.preferredWidth * headerScale).rounded())
-    }
-
-    /// Where each tab sits when the row is laid out in `order`, left to right — the same
-    /// walk `layout()` does: a header takes its width in front of the tab it is attached to,
-    /// and a folded-away tab takes none.
-    private func rowPositions(order: [Int]) -> [Int: CGFloat] {
-        var out: [Int: CGFloat] = [:]
-        var x = leadingReservation
-        for i in order {
-            let hw = headerWidth(at: i)
-            if hw > 0 { x += hw + tabSpacing }
-            out[i] = x
-            if hiddenTabs.contains(i) { continue }
-            x += perTab + tabSpacing
-        }
-        return out
-    }
-
-    /// Where the dragged tab would be dropped, as an index into the array AFTER it is
-    /// removed — which is what `reorderTab(from:to:)` expects.
-    ///
-    /// Counted from actual positions rather than from `dx / slotWidth`. Slots stopped being
-    /// uniform the moment group headers joined the row: a header's width sits between two
-    /// tabs, and a folded group's tabs take no width at all, so displacement arithmetic
-    /// would commit the swap in the wrong place — visibly, and worse, it would report a
-    /// different index than the one the gap opened at.
-    private func dropTargetIndex(centerX: CGFloat, dragging idx: Int) -> Int {
-        tabButtons.indices.filter { j in
-            guard j != idx else { return false }
-            // A folded tab has no width; it is passed as soon as its header is.
-            let mid = tabBaseX(j) + (hiddenTabs.contains(j) ? 0 : perTab / 2)
-            return mid < centerX
-        }.count
     }
 
     private func updateDrag(_ dx: CGFloat, _ screenPoint: NSPoint) {
@@ -484,22 +448,46 @@ final class CompactTabBarView: NSView {
             draggedOut = inBar.y < -bounds.height || inBar.y > bounds.height * 2
             btn.alphaValue = draggedOut ? 0.55 : 1
         }
-        // The grabbed tab follows the cursor 1:1 (no animation on this one).
-        btn.frame.origin.x = tabBaseX(idx) + dx
-        let target = dropTargetIndex(centerX: btn.frame.midX, dragging: idx)
-        dragTargetIndex = target
-        // Re-open the gap (animated) only when the insertion slot changes, so
-        // neighbors glide once per crossing instead of restarting per pixel.
-        guard target != lastGapTarget else { return }
-        lastGapTarget = target
-        var order = tabButtons.indices.filter { $0 != idx }
-        order.insert(idx, at: min(max(target, 0), order.count))
-        let positions = rowPositions(order: order)
-        dragDropX = positions[idx]
-        for (i, other) in tabButtons.enumerated() where i != idx {
-            if let x = positions[i] { moveTab(other, toX: x, animated: true) }
-        }
+        dragOffset = dx
+        positionDraggedTabs()
         layoutGroupBands()
+    }
+
+    /// Each neighbor gives up its slot progressively as the leading edge enters it.
+    /// Use resting coordinates throughout so reversing direction retraces the same path.
+    private func positionDraggedTabs() {
+        guard let idx = draggingIndex else { return }
+        let x = tabBaseX(idx) + dragOffset
+        let stride = perTab + tabSpacing
+        var target = idx
+        var foldedHeaderCenter: CGFloat = 0
+        let animate = Motion.enabled
+        tabButtons[idx].frame.origin.x = x
+        for i in tabButtons.indices where i != idx {
+            let direction: CGFloat = i > idx ? 1 : -1
+            let base = tabBaseX(i)
+            let fraction: CGFloat
+            if hiddenTabs.contains(i) {
+                // A folded group has one visible handle. Its members must all
+                // cross together when the dragged tab passes that handle.
+                if groupHeaders[i] != nil {
+                    foldedHeaderCenter = base - tabSpacing - headerWidth(at: i) / 2
+                }
+                fraction = 0.5 + direction * (x + perTab / 2 - foldedHeaderCenter) / stride
+            } else {
+                fraction = 1 + direction * (x - base) / stride
+            }
+            let progress = min(1, max(0, fraction))
+            let crossed = progress > 0.5
+            if crossed { target += i > idx ? 1 : -1 }
+            let eased = animate ? progress * progress * (3 - 2 * progress) : (crossed ? 1.0 : 0.0)
+            let shift = -direction * stride * eased
+            tabButtons[i].frame.origin.x = base + shift
+            if let header = groupHeaders[i] {
+                header.frame.origin.x = base - headerWidth(at: i) - tabSpacing + shift
+            }
+        }
+        dragTargetIndex = target
     }
 
     // MARK: - Group drag
@@ -558,43 +546,32 @@ final class CompactTabBarView: NSView {
     private func finishDrag() {
         guard let idx = draggingIndex else { return }
         draggingIndex = nil
-        lastGapTarget = nil
         let target = dragTargetIndex ?? idx
         dragTargetIndex = nil
-        guard idx < tabButtons.count else { return }
+        guard tabButtons.indices.contains(idx) else { return }
         let btn = tabButtons[idx]
         btn.setGrabbed(false)
+        btn.setReorderMode(reorderModeActive)
         btn.layer?.zPosition = 0
         btn.alphaValue = 1
 
-        // Released outside the row: hand it to the controller, which moves it if a window is
-        // under the cursor. If nothing is there it stays put and falls through to the snap
-        // back below — a drop into empty space must never lose a tab.
-        if draggedOut {
-            draggedOut = false
-            if onTabDraggedOut?(idx, NSEvent.mouseLocation) == true {
-                dragDropX = nil
-                return                       // the tab now belongs to another window
-            }
-            moveTab(btn, toX: tabBaseX(idx), animated: true)
-            dragDropX = nil
-            return
+        let outside = draggedOut
+        draggedOut = false
+        if outside, onTabDraggedOut?(idx, NSEvent.mouseLocation) == true { return }
+
+        // Buttons are reused by index on refresh; carry the visible origins
+        // through the same permutation as the titles before settling the row.
+        var origins = tabButtons.map { $0.frame.minX }
+        if !outside, target != idx {
+            let moved = origins.remove(at: idx)
+            origins.insert(moved, at: target)
+            onTabReordered?(idx, target)
         }
-        // Neighbors already sit in their final slots; glide the dropped tab into
-        // its slot, then commit the model once the settle finishes so the
-        // rebuild lands on positions that already match (no snap).
-        guard target != idx else {
-            moveTab(btn, toX: tabBaseX(idx), animated: true)   // snap back home
-            return
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        for (button, x) in zip(tabButtons, origins) where !button.isHidden {
+            settle(button, fromX: x)
         }
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in
-            self?.onTabReordered?(idx, target)
-        }
-        // Settle onto the position the gap actually opened at, not a uniform-slot guess.
-        moveTab(btn, toX: dragDropX ?? tabBaseX(target), animated: true)
-        dragDropX = nil
-        CATransaction.commit()
     }
 
     override func layout() {
@@ -668,6 +645,7 @@ final class CompactTabBarView: NSView {
         // trailing reservation — otherwise a row that still overruns leaves it drawn on top
         // of a tab instead of at the end.
         newTabButton.frame.origin.x = max(leadingReservation, min(x + 4, rightEdge - btnSize))
+        positionDraggedTabs()
         updatePillPathIfNeeded()
         layoutSeparators()
         layoutGroupBands()
@@ -797,7 +775,7 @@ final class CompactTabBarView: NSView {
                                width: 1, height: sepHeight)
             // A boundary touching a folded-away tab has no two tabs to divide, and a group
             // header already draws the edge in front of its own run.
-            sep.isHidden = (b == selectedIndex - 1 || b == selectedIndex)
+            sep.isHidden = draggingIndex != nil || (b == selectedIndex - 1 || b == selectedIndex)
                 || hiddenTabs.contains(b) || hiddenTabs.contains(b + 1)
                 || groupHeaders[b + 1] != nil
         }
@@ -1110,7 +1088,7 @@ private final class TabButton: NSView, ImmediateTitlebarClick {
     func setReorderMode(_ on: Bool) {
         if on {
             layer?.borderWidth = 1
-            layer?.borderColor = NSColor.controlAccentColor.cgColor
+            layer?.borderColor = NSColor.secondaryLabelColor.withAlphaComponent(0.32).cgColor
             layer?.backgroundColor = NSColor.white
                 .withAlphaComponent(isSelected ? 0.18 : 0.10).cgColor
             layer?.shadowColor = NSColor.black.cgColor
@@ -1131,7 +1109,8 @@ private final class TabButton: NSView, ImmediateTitlebarClick {
         if on {
             layer?.borderWidth = 1
             layer?.borderColor = NSColor.controlAccentColor.cgColor
-            layer?.backgroundColor = NSColor.white.withAlphaComponent(0.24).cgColor
+            let dark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            layer?.backgroundColor = NSColor(white: dark ? 0.23 : 0.94, alpha: 1).cgColor
             layer?.shadowColor = NSColor.black.cgColor
             layer?.shadowOpacity = 0.5
             layer?.shadowRadius = 7
