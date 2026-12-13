@@ -32,13 +32,19 @@ final class ContextMenuFileTests: XCTestCase {
         }
         let end = cells.count
         cells.append(Cell(char: ")", attrs: CellAttrs(fg: .default)))
-        for col in 1..<end {
-            let match = try XCTUnwrap(ContextMenuFile.uri(at: col, cells: cells))
-            XCTAssertEqual(match.url.path, "/tmp/한글 file.txt")
-            XCTAssertEqual(match.cols, 1..<end)
+        func probe(_ col: Int) -> MultiRowURLDetector.Match? {
+            let cols = cells.indices.filter { !cells[$0].isContinuation }
+            return MultiRowURLDetector.match(at: 0, col: col, totalCols: cells.count) { row in
+                row == 0 ? .init(chars: cols.map { cells[$0].char }, cols: cols, wrapped: false) : nil
+            }
         }
-        XCTAssertNil(ContextMenuFile.uri(at: 0, cells: cells))
-        XCTAssertNil(ContextMenuFile.uri(at: end, cells: cells))
+        for col in 1..<end {
+            let match = try XCTUnwrap(probe(col))
+            XCTAssertEqual(match.url.path, "/tmp/한글 file.txt")
+            XCTAssertEqual(match.segments.first?.cols, 1..<end)
+        }
+        XCTAssertNil(probe(0))
+        XCTAssertNil(probe(end))
     }
 
     private func makeDirectory() throws -> URL {

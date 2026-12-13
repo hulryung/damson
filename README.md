@@ -36,7 +36,12 @@ Damson starts from the opposite end: **it will never support any platform other 
 
 Right-click inside a terminal for copy/paste, select all, copy last command output
 (requires shell integration), find, return to the prompt, working-folder actions,
-and pane splits. Right-click a link to open or copy its address. On an existing
+and pane splits.
+
+Hold **⌘** over a web link or an existing local path to highlight it, then click
+to open it in the default app. You can click any highlighted row of a wrapped
+link, even when a terminal program handles mouse input.
+Right-click a link to open or copy its address. On an existing
 file path or local `file://` URI, choose **Reveal in Finder** to open its containing
 folder with the file selected, or open the file and copy its path/URI. Relative
 paths resolve against the terminal's working directory. Remote and missing file

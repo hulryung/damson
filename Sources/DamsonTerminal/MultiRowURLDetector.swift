@@ -1,6 +1,6 @@
 import Foundation
 
-/// Detects plain-text URLs that SPAN MULTIPLE ROWS, joining rows around the probe
+/// Detects plain-text URLs and file paths across rows, joining rows around the probe
 /// position before running NSDataDetector. Pure logic over an abstract row provider so
 /// it's unit-testable without a view/grid.
 ///
@@ -19,6 +19,7 @@ import Foundation
 ///    is joined when it plausibly continues one token:
 ///      • the upper row's text ends in a "cut mid-URL" character (`/ - _ = & ? % + , .`), or
 ///      • the lower row's first token carries URL structure (`/ ? = & # % ~`), or
+///      • the lower row finishes a filename or a parenthesized link, or
 ///      • the lower row's first token is long (≥ 8 chars).
 ///    Ordinary prose ("…see https://a.com" / "    and then…") fails the flush check or all
 ///    three token rules, so a complete URL that merely ends a line doesn't swallow the next
@@ -35,6 +36,8 @@ enum MultiRowURLDetector {
     /// A detected URL plus, per touched row, the column range it occupies (for hover).
     struct Match {
         var url: URL
+        var line: Int? = nil
+        var column: Int? = nil
         var segments: [(row: Int, cols: Range<Int>)]
     }
 
@@ -51,10 +54,10 @@ enum MultiRowURLDetector {
     static func match(
         at row: Int, col: Int,
         totalCols: Int,
+        resolveFile: (String) -> URL? = { _ in nil },
         rowAt: (Int) -> RowData?
     ) -> Match? {
-        guard let probe = rowAt(row) else { return nil }
-        _ = probe
+        guard rowAt(row) != nil else { return nil }
 
         // 1. Decide the chain of joined rows around the probe row.
         var start = row
@@ -73,7 +76,7 @@ enum MultiRowURLDetector {
         // 2. Build the joined text with a per-character (row, col) map. At a soft
         //    boundary the upper row contributes everything; at a hard boundary the
         //    upper row is trimmed of trailing blanks and the lower of leading blanks.
-        var text = ""
+        var original: [Character] = []
         var pos: [(row: Int, col: Int)] = []
         for r in start...end {
             guard let data = rowAt(r) else { continue }
@@ -89,21 +92,65 @@ enum MultiRowURLDetector {
             }
             guard lo < hi else { continue }
             for i in lo..<hi {
-                text.append(data.chars[i])
+                original.append(data.chars[i])
                 pos.append((r, data.cols[i]))
             }
         }
-        guard !text.isEmpty else { return nil }
 
-        // 3. The probe position's character index (the char at or just before `col` on
-        //    the probe row — covers clicking the trailing cell of a wide char).
-        var probeIndex: Int?
-        for (i, p) in pos.enumerated() where p.row == row && p.col <= col {
-            probeIndex = i
+        // Do not snap clicks on stripped padding to the final character.
+        guard let charIndex = pos.lastIndex(where: { $0.row == row && $0.col <= col }),
+              pos[charIndex].col == col || (pos[charIndex].col + 1 == col && Cell.isWide(original[charIndex]))
+        else { return nil }
+
+        func mapped(_ url: URL, _ range: Range<Int>) -> Match {
+            var segments: [(row: Int, cols: Range<Int>)] = []
+            var i = range.lowerBound
+            while i < range.upperBound {
+                let start = pos[i]
+                while i < range.upperBound, pos[i].row == start.row { i += 1 }
+                let width = Cell.isWide(original[i - 1]) ? 2 : 1
+                segments.append((start.row, start.col..<(pos[i - 1].col + width)))
+            }
+            return Match(url: url, segments: segments)
         }
-        guard let charIndex = probeIndex else { return nil }
 
-        // 4. Detect and pick the match containing the probe.
+        // Keep raw Unicode and existing percent escapes in file URIs.
+        if let uri = ContextMenuFile.uri(at: charIndex, chars: original) {
+            return mapped(uri.url, uri.cols)
+        }
+        // NSDataDetector infers https:// for the middle of paths like
+        // ./docs/foo.ai/test. Never turn that component into a web destination.
+        if let web = webLink(in: original, at: charIndex),
+           web.range.lowerBound == 0 || original[web.range.lowerBound - 1] != "/" {
+            return mapped(web.url, web.range)
+        }
+
+        // Virtual columns are character indices in the joined text. Resolve the
+        // complete path before considering a single row from a speculative TUI join.
+        func file(in range: Range<Int>) -> Match? {
+            let chars = Array(original[range])
+            for token in FilePathDetector.candidates(at: charIndex - range.lowerBound,
+                                                     chars: chars, cols: Array(chars.indices)) {
+                guard let url = resolveFile(token.path) else { continue }
+                let lower = range.lowerBound + token.cols.lowerBound
+                var match = mapped(url, lower..<(lower + token.cols.count))
+                match.line = token.line
+                match.column = token.column
+                return match
+            }
+            return nil
+        }
+        if let match = file(in: original.indices) { return match }
+        if start != end, let first = pos.firstIndex(where: { $0.row == row }),
+           let last = pos.lastIndex(where: { $0.row == row }),
+           (row == start || rowAt(row - 1)?.wrapped == false),
+           (row == end || rowAt(row)?.wrapped == false) {
+            return file(in: first..<(last + 1))
+        }
+        return nil
+    }
+
+    private static func webLink(in original: [Character], at charIndex: Int) -> (url: URL, range: Range<Int>)? {
         guard let detector = linkDetector else { return nil }
         // Hangul ends a URL. Korean glues particles onto the word before them with no
         // space — "https://developer.apple.com/account에 가서" — and NSDataDetector takes
@@ -111,7 +158,7 @@ enum MultiRowURLDetector {
         // exist. Blank each Hangul character before detecting: one Character for one, so
         // `pos` still lines up, and the detector then trims a trailing "." or ")" the way
         // it does before any other space.
-        text = String(text.map { isHangul($0) ? " " : $0 })
+        let text = String(original.map { isHangul($0) ? " " : $0 })
         // NSRange is UTF-16-based; our index is in Characters. Map through the string.
         let chars = Array(text)
         for m in detector.matches(in: text, options: [],
@@ -132,20 +179,7 @@ enum MultiRowURLDetector {
                 mEnd = kept
             }
             guard mStart <= charIndex, charIndex < mEnd else { continue }
-            // 5. Map the match back to per-row column segments.
-            var segments: [(row: Int, cols: Range<Int>)] = []
-            var i = mStart
-            while i < mEnd {
-                let segRow = pos[i].row
-                let lower = pos[i].col
-                var upper = pos[i].col
-                while i < mEnd, pos[i].row == segRow {
-                    upper = pos[i].col
-                    i += 1
-                }
-                segments.append((segRow, lower..<(upper + 1)))
-            }
-            return Match(url: url, segments: segments)
+            return (url, mStart..<mEnd)
         }
         return nil
     }
@@ -204,6 +238,10 @@ enum MultiRowURLDetector {
 
         if "/-_=&?%+,.".contains(lastChar) { return true }
         if token.contains(where: { "/?=&#%~".contains($0) }) { return true }
+        // A short filename tail ("본.docx)") or a closing delimiter can
+        // finish a parenthesized link even when only a few cells wrapped.
+        if token.hasSuffix(")") && upper.chars.contains("(") { return true }
+        if token.contains("."), !token.hasSuffix("."), upper.chars.contains("/") { return true }
         if token.count >= 8 { return true }
         return false
     }

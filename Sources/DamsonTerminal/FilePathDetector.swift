@@ -1,12 +1,11 @@
 import Foundation
 
-/// Detects a file-path token under a probe column in a single row of terminal text, so a
+/// Detects a file-path token under a probe column in a logical line of terminal text, so a
 /// path printed by a tool (e.g. Claude Code's `⏺ Update(docs/DESIGN.md)`, `Sources/x.swift`,
 /// `/abs/p.txt`, `file.swift:42`) can be Cmd-clicked to open.
 ///
 /// Pure logic over a row's characters — the view resolves the token against the session cwd
-/// and checks existence (so only real files become clickable). Single-row only: paths almost
-/// never wrap, and keeping it single-row avoids the false joins URLs need `MultiRowURLDetector` for.
+/// and checks existence (so only real files become clickable).
 enum FilePathDetector {
     struct Token: Equatable {
         var path: String        // the path token (without any :line suffix)

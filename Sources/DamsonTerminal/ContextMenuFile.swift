@@ -5,17 +5,16 @@ import UniformTypeIdentifiers
 /// path happens to also exist on this Mac. Keep the original URI for copying.
 enum ContextMenuFile {
     /// NSDataDetector's web-link rules trim Hangul; file URIs need to preserve it.
-    static func uri(at col: Int, cells: [Cell]) -> (url: URL, cols: Range<Int>)? {
-        guard cells.indices.contains(col) else { return nil }
-        func delimiter(_ c: Cell) -> Bool {
-            !c.isContinuation && (c.char.isWhitespace || "\"'<>[]()".contains(c.char))
+    static func uri(at col: Int, chars: [Character]) -> (url: URL, cols: Range<Int>)? {
+        func delimiter(_ c: Character) -> Bool {
+            c.isWhitespace || "\"'<>[]()".contains(c)
         }
-        guard !delimiter(cells[col]) else { return nil }
+        guard chars.indices.contains(col), !delimiter(chars[col]) else { return nil }
         var start = col
         var end = col + 1
-        while start > 0 && !delimiter(cells[start - 1]) { start -= 1 }
-        while end < cells.count && !delimiter(cells[end]) { end += 1 }
-        let text = String(cells[start..<end].filter { !$0.isContinuation && !$0.isWideSpacer }.map(\.char))
+        while start > 0 && !delimiter(chars[start - 1]) { start -= 1 }
+        while end < chars.count && !delimiter(chars[end]) { end += 1 }
+        let text = String(chars[start..<end])
         guard text.lowercased().hasPrefix("file://"), let url = parseURI(text) else { return nil }
         return (url, start..<end)
     }

@@ -840,7 +840,8 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
         }
 
         // Snapshot the clicked target: later output must not change the menu's destination.
-        if let url = urlInfoAtCell(convertEventToCell(event))?.url {
+        if let info = urlInfoAtCell(convertEventToCell(event)) {
+            let url = info.url
             if url.isFileURL {
                 // A file URI may carry a compiler-style `:line:col` suffix.
                 var location = ContextMenuFile.location(for: url)
@@ -849,12 +850,8 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
                 add("Reveal in Finder", #selector(revealContextFile(_:)), enabled: local != nil, payload: local)
                 add("Quick Look", #selector(previewContextFile(_:)), enabled: local != nil, payload: local)
                 if location?.line == nil {
-                    let position = convertEventToCell(event)
-                    let cells = cellsForTextViewRow(position.row)
-                    let columns = cells.indices.filter { !cells[$0].isContinuation && !cells[$0].isWideSpacer }
-                    let token = FilePathDetector.token(at: position.col, chars: columns.map { cells[$0].char }, cols: columns)
-                    location?.line = token?.line
-                    location?.column = token?.column
+                    location?.line = info.line
+                    location?.column = info.column
                 }
                 add("Open in Editor", #selector(editContextFile(_:)),
                     enabled: local.map(ContextMenuFile.isLikelyText) ?? false, payload: location.map(ContextFileLocation.init))
@@ -935,7 +932,12 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
         snapToCursorOnUserInput()
     }
 
+    // Claim the entire gesture so a mouse-reporting TUI never receives an
+    // unmatched release. Keep the target stable if output scrolls during the click.
+    private var linkPress: (url: URL, point: NSPoint)?
+
     public override func mouseDown(with event: NSEvent) {
+        linkPress = nil
         // Reclaim key input via the click (in case first responder went elsewhere)
         window?.makeFirstResponder(self)
 
@@ -944,6 +946,12 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
         // (a TUI in the alt screen has no scrollback, so it never is).
         if backend.scrollbarDragBegan(at: backend.contentView.convert(event.locationInWindow, from: nil)) {
             draggingScrollbar = true
+            return
+        }
+
+        if event.modifierFlags.contains(.command), event.clickCount == 1,
+           let url = urlInfoAtCell(convertEventToCell(event))?.url {
+            linkPress = (url, event.locationInWindow)
             return
         }
 
@@ -1109,6 +1117,7 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
     }
 
     public override func mouseDragged(with event: NSEvent) {
+        if linkPress != nil { return }
         if draggingScrollbar {
             backend.scrollbarDragMoved(to: backend.contentView.convert(event.locationInWindow, from: nil))
             return
@@ -1239,6 +1248,20 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
     }
 
     public override func mouseUp(with event: NSEvent) {
+        if let press = linkPress {
+            linkPress = nil
+            let point = event.locationInWindow
+            guard event.modifierFlags.contains(.command),
+                  hypot(point.x - press.point.x, point.y - press.point.y) < 5 else { return }
+            let url = press.url
+            guard let target = url.isFileURL ? ContextMenuFile.location(for: url)?.url : url else {
+                NSSound.beep()
+                return
+            }
+            if let open = session.onURLClick { open(target) }
+            else if !NSWorkspace.shared.open(target) { NSSound.beep() }
+            return
+        }
         if draggingScrollbar {
             draggingScrollbar = false
             backend.scrollbarDragEnded()
@@ -1252,11 +1275,6 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
         }
         // If anchor == head (i.e. just a click)
         if let a = selectionAnchor, let h = selectionHead, a == h {
-            // Only open the URL while Cmd is held — a click without Cmd is the normal act of moving the cursor.
-            // (iTerm2 / Terminal.app / VS Code all share this UX.)
-            if event.modifierFlags.contains(.command), let url = urlAtCell(a) {
-                NSWorkspace.shared.open(url)
-            }
             selectionAnchor = nil
             selectionHead = nil
             scheduleRender()
@@ -1344,11 +1362,11 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
                 guard let cur = hoveredURL else { return true }
                 guard cur.url == info.url, cur.segments.count == info.segments.count else { return true }
                 return !zip(cur.segments, info.segments).allSatisfy {
-                    $0.row == $1.row && $0.colRange == $1.colRange
+                    $0.row == $1.row && $0.colRange == $1.cols
                 }
             }()
             if changed {
-                hoveredURL = (url: info.url, segments: info.segments)
+                hoveredURL = (url: info.url, segments: info.segments.map { ($0.row, $0.cols) })
                 NSCursor.pointingHand.set()
                 scheduleRender()
             }
@@ -1365,13 +1383,17 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
         }
     }
 
+    private func resolveExistingFile(_ path: String) -> URL? {
+        ContextMenuFile.resolve(path: path, cwd: session.currentDirectory ?? session.currentWorkingDirectory)
+    }
+
     /// If a given (row, col) cell falls within a URL region, returns the URL and its
     /// per-row cell col ranges. For an OSC 8 hyperlink, the adjacent same-URI run on
     /// the hovered row. For a plain text URL, every row segment of the (possibly
     /// multi-row) NSDataDetector match.
     private func urlInfoAtCell(
         _ pos: (row: Int, col: Int)
-    ) -> (url: URL, segments: [(row: Int, colRange: Range<Int>)])? {
+    ) -> MultiRowURLDetector.Match? {
         let cells = cellsForTextViewRow(pos.row)
         guard pos.col >= 0, pos.col < cells.count else { return nil }
         if let uri = cells[pos.col].hyperlink,
@@ -1380,65 +1402,15 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
             while s > 0 && cells[s - 1].hyperlink == uri { s -= 1 }
             var e = pos.col + 1
             while e < cells.count && cells[e].hyperlink == uri { e += 1 }
-            return (url, [(pos.row, s..<e)])
+            return .init(url: url, segments: [(pos.row, s..<e)])
         }
-        if let file = ContextMenuFile.uri(at: pos.col, cells: cells) {
-            return (file.url, [(pos.row, file.cols)])
-        }
-        // Plain-text URL — may span multiple rows (soft wrap, or a TUI's own hard
-        // wrap with indented continuations). EVERY row's segment is returned so the
-        // hover underline covers the whole link, not just the hovered row.
-        if let m = multiRowURLMatch(at: pos) {
-            let segments: [(row: Int, colRange: Range<Int>)] = m.segments.map { seg in
-                // Include the trailing continuation cell of a wide-char URL.
-                let rowCells = cellsForTextViewRow(seg.row)
-                var endEx = seg.cols.upperBound
-                while endEx < rowCells.count && rowCells[endEx].isContinuation { endEx += 1 }
-                return (seg.row, seg.cols.lowerBound..<endEx)
-            }
-            return (m.url, segments)
-        }
-        // Fall through to a file path (single row) resolved against the session cwd.
-        return filePathInfoAtCell(pos)
-    }
 
-    /// A file path under `pos` that exists relative to the session cwd, as a file:// URL +
-    /// its column range (single row). Only existing files/dirs are returned, so plain words
-    /// and dead paths never become clickable.
-    private func filePathInfoAtCell(
-        _ pos: (row: Int, col: Int)
-    ) -> (url: URL, segments: [(row: Int, colRange: Range<Int>)])? {
-        let cells = cellsForTextViewRow(pos.row)
-        guard pos.col >= 0, pos.col < cells.count else { return nil }
-        var chars: [Character] = []
-        var cols: [Int] = []
-        for (i, c) in cells.enumerated() where !c.isContinuation && !c.isWideSpacer {
-            chars.append(c.char)
-            cols.append(i)
-        }
-        // Longest reading first; shorter ones drop a Korean particle glued onto the path.
-        for tok in FilePathDetector.candidates(at: pos.col, chars: chars, cols: cols) {
-            if let url = resolveExistingFile(tok.path) { return (url, [(pos.row, tok.cols)]) }
-        }
-        return nil
-    }
-
-    /// Resolve a path token to an existing file/dir URL: `/abs`, `~/home`, or relative to the
-    /// session's current working directory (OSC 7). Returns nil if it doesn't exist.
-    private func resolveExistingFile(_ path: String) -> URL? {
-        ContextMenuFile.resolve(path: path, cwd: session.currentDirectory ?? session.currentWorkingDirectory)
-    }
-
-    /// Multi-row plain-URL detection at a unified (row, col) — adapter from the grid
-    /// to MultiRowURLDetector. See that type for the joining rules.
-    private func multiRowURLMatch(
-        at pos: (row: Int, col: Int)
-    ) -> MultiRowURLDetector.Match? {
         let grid = session.grid
         let sbCount = grid.scrollback.count
         let total = sbCount + grid.rows
         return MultiRowURLDetector.match(
-            at: pos.row, col: pos.col, totalCols: grid.cols
+            at: pos.row, col: pos.col, totalCols: grid.cols,
+            resolveFile: resolveExistingFile
         ) { r in
             guard r >= 0, r < total else { return nil }
             let cells: [Cell]
@@ -1721,32 +1693,6 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
             bytes = Data([0x1B, 0x5B, 0x4D, cbByte, cxByte, cyByte])
         }
         session.write(bytes)
-    }
-
-    /// Returns the clickable URL at a given (row, col). Prefers an OSC 8
-    /// hyperlink; otherwise auto-detects a plain text URL via NSDataDetector.
-    private func urlAtCell(_ pos: (row: Int, col: Int)) -> URL? {
-        let grid = session.grid
-        let scrollbackCount = grid.scrollback.count
-        let cells: [Cell]
-        if pos.row < scrollbackCount {
-            cells = grid.scrollback[pos.row].cells
-        } else {
-            let vp = pos.row - scrollbackCount
-            guard vp < grid.rows else { return nil }
-            cells = grid.row(vp)
-        }
-        guard pos.col >= 0, pos.col < cells.count else { return nil }
-        // 1. If an OSC 8 hyperlink is set, that URI
-        if let uri = cells[pos.col].hyperlink, let url = URL(string: uri) {
-            return url
-        }
-        // 2. Plain-text URL — joined across soft-wrapped rows and TUI-style
-        //    indented hard-wrapped continuations (see MultiRowURLDetector).
-        if let url = multiRowURLMatch(at: pos)?.url { return url }
-        // 3. A file path that exists relative to the session cwd → a file:// URL so
-        //    Cmd-click opens it in the default app (see FilePathDetector).
-        return filePathInfoAtCell(pos)?.url
     }
 
     /// Converts `event.locationInWindow` to (row, col) in the textView content coordinate system.

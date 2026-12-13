@@ -235,3 +235,69 @@ final class MultiRowURLDetectorTests: XCTestCase {
         XCTAssertEqual(segs[1].cols, 4..<6)
     }
 }
+
+extension MultiRowURLDetectorTests {
+    func testWrappedKoreanFileAcrossEveryCell() throws {
+        let cwd = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let first = "./software-ai/output/exams/2026-final/2026_소프트웨어와인공지능_유형3_기말시험_수정"
+        let tail = "본.docx"
+        let file = cwd.appendingPathComponent(first + tail).standardizedFileURL
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: cwd) }
+        try Data().write(to: file)
+        for soft in [true, false] {
+            let indent = soft ? 0 : 2
+            var width = 0
+            let rows = ["(" + first, String(repeating: " ", count: indent) + tail + ")"].map { text in
+                var col = 0
+                let cols = text.map { ch in
+                    defer { col += Cell.isWide(ch) ? 2 : 1 }
+                    return col
+                }
+                width = max(width, col)
+                return MultiRowURLDetector.RowData(chars: Array(text), cols: cols, wrapped: soft && text.hasPrefix("("))
+            }
+            func hit(_ row: Int, _ col: Int) -> MultiRowURLDetector.Match? {
+                MultiRowURLDetector.match(at: row, col: col, totalCols: width,
+                    resolveFile: { ContextMenuFile.resolve(path: $0, cwd: cwd.path) }
+                ) { rows.indices.contains($0) ? rows[$0] : nil }
+            }
+            for (row, range) in [1..<width, indent..<(indent + 7)].enumerated() {
+                for col in range {
+                    let match = try XCTUnwrap(hit(row, col), "row \(row), col \(col)")
+                    XCTAssertEqual(match.url.path, file.path)
+                    XCTAssertEqual(match.segments.map(\.cols), [1..<width, indent..<(indent + 7)])
+                }
+            }
+            XCTAssertNil(hit(0, 0))
+            XCTAssertNil(hit(1, indent + 7))
+            if !soft { XCTAssertNil(hit(1, 1)) }
+        }
+    }
+
+    func testDomainLikeDirectoryAndWrappedEditorLocation() {
+        let path = "./docs/foo.ai/main.swift"
+        let file = URL(fileURLWithPath: "/tmp/main.swift")
+        let rows = ["./docs/foo.ai/ma", "  in.swift:12:3"]
+        for cell in [(0, 8), (1, 5)] {
+            let hit = MultiRowURLDetector.match(at: cell.0, col: cell.1, totalCols: 16,
+                resolveFile: { $0 == path ? file : nil }
+            ) { row in
+                guard rows.indices.contains(row) else { return nil }
+                let chars = Array(rows[row])
+                return .init(chars: chars, cols: Array(chars.indices), wrapped: false)
+            }
+            XCTAssertEqual(hit?.url, file)
+            XCTAssertEqual(hit?.line, 12)
+            XCTAssertEqual(hit?.column, 3)
+        }
+    }
+
+    func testShortWrappedWebTailAndPadding() {
+        let rows = ["(https://example.com/abc", "  12)"]
+        for cell in [(0, 4), (1, 3)] {
+            XCTAssertEqual(probe(rows: rows, cols: 24, at: cell)?.url.absoluteString, "https://example.com/abc12")
+        }
+        XCTAssertNil(probe(rows: ["https://example.com"], at: (0, 25)))
+    }
+}
