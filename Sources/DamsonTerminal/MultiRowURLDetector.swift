@@ -12,18 +12,13 @@ import Foundation
 /// 2. **TUI hard wrap**: a full-screen app (Claude Code etc.) printed a long URL across
 ///    several rows itself, usually indenting the continuation rows. There is no wrap
 ///    flag — the rows are separate logical lines — so joining is heuristic: the upper
-///    row's trailing blanks and the lower row's leading indent are dropped. A join is only
-///    considered when the upper row ran **flush to the right edge** (within 3 cells) — that
-///    is the actual signature of a column wrap; a URL that ends mid-line (with trailing
-///    blanks after it) was not wrapped and never joins. Given a flush upper row, the pair
-///    is joined when it plausibly continues one token:
+///    row's trailing blanks and the lower row's leading indent are dropped. Some TUIs wrap at a slash
+///    before reaching the margin. Accept those breaks with evidence of a path continuation.
+///    Otherwise require the upper row to end within 3 cells of the right edge and one of:
 ///      • the upper row's text ends in a "cut mid-URL" character (`/ - _ = & ? % + , .`), or
 ///      • the lower row's first token carries URL structure (`/ ? = & # % ~`), or
 ///      • the lower row finishes a filename or a parenthesized link, or
 ///      • the lower row's first token is long (≥ 8 chars).
-///    Ordinary prose ("…see https://a.com" / "    and then…") fails the flush check or all
-///    three token rules, so a complete URL that merely ends a line doesn't swallow the next
-///    line's words.
 enum MultiRowURLDetector {
     /// One row's text content for detection: characters (continuation/wide-spacer cells
     /// excluded), each character's starting column, and the soft-wrap flag.
@@ -221,12 +216,8 @@ enum MultiRowURLDetector {
         guard hi > 0 else { return false }
         let lastChar = upper.chars[hi - 1]
         let lastCol = upper.cols[hi - 1]
-        // A hard wrap only happens when the upper row was actually FULL — its last non-blank
-        // cell must sit at (within a couple cells of) the right edge. A URL that ends
-        // mid-line (trailing blanks after it) was NOT wrapped, so it never swallows the next
-        // line, even when it ends in a "cut" char like '/'. (Fixes a trailing-'/' URL pulling
-        // in the following line's leading '-'.)
-        guard lastCol >= totalCols - 3 else { return false }
+        let nearEdge = lastCol >= totalCols - 3
+        guard nearEdge || lastChar == "/" else { return false }
 
         var lo = 0
         while lo < lower.chars.count, lower.chars[lo] == " " { lo += 1 }
@@ -236,6 +227,22 @@ enum MultiRowURLDetector {
         while t < lower.chars.count, lower.chars[t] != " " { token.append(lower.chars[t]); t += 1 }
         guard !token.isEmpty, !token.contains("://") else { return false }
 
+        if lastChar == "/" {
+            // A list marker or a new absolute path starts a separate item.
+            guard token != "-", token != "*", token != "•", !token.hasPrefix("/") else { return false }
+            if !nearEdge {
+                guard hi > 1, upper.chars[hi - 2] != " ",
+                      let first = token.first, FilePathDetector.isPathChar(first) || "?#".contains(first)
+                else { return false }
+                // A component may have been moved intact to the next line.
+                // Require path syntax, or an isolated component with indentation
+                // or insufficient space on the preceding row.
+                if token.contains(where: { "/?=#%&".contains($0) }) { return true }
+                if token.contains("."), !token.hasSuffix(".") { return true }
+                let isolated = lower.chars[t...].allSatisfy { $0 == " " }
+                return isolated && (lo > 0 || token.count > totalCols - lastCol - 1)
+            }
+        }
         if "/-_=&?%+,.".contains(lastChar) { return true }
         if token.contains(where: { "/?=&#%~".contains($0) }) { return true }
         // A short filename tail ("본.docx)") or a closing delimiter can

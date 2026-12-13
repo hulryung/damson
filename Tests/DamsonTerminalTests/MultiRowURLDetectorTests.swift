@@ -301,3 +301,41 @@ extension MultiRowURLDetectorTests {
         XCTAssertNil(probe(rows: ["https://example.com"], at: (0, 25)))
     }
 }
+
+extension MultiRowURLDetectorTests {
+    func testSlashWrapBeforeRightMargin() {
+        let rows = ["  https://example.com/repos/", "    team/project/", "    issues/42 details"]
+        for cell in [(0, 27), (1, 6), (2, 11)] {
+            let hit = probe(rows: rows, cols: 60, at: cell)
+            XCTAssertEqual(hit?.url.absoluteString, "https://example.com/repos/team/project/issues/42")
+            XCTAssertEqual(hit?.segments.map(\.cols), [2..<28, 4..<17, 4..<13])
+        }
+        XCTAssertNil(probe(rows: rows, cols: 60, at: (1, 2)))
+        XCTAssertNil(probe(rows: rows, cols: 60, at: (0, 28)))
+        XCTAssertEqual(probe(rows: ["https://example.com/docs/", "  api"], cols: 32, at: (1, 3))?.url.absoluteString,
+                       "https://example.com/docs/api")
+    }
+
+    func testDirectoryBeforeMarginResolvesWrappedFileFirst() {
+        let rows = ["  ./output/", "    회로도.kicad_sch:12"]
+        for cell in [(0, 6), (1, 8)] {
+            let hit = MultiRowURLDetector.match(at: cell.0, col: cell.1, totalCols: 60,
+                resolveFile: { ["./output/", "./output/회로도.kicad_sch"].contains($0)
+                    ? URL(fileURLWithPath: "/tmp/" + $0) : nil }
+            ) { row in
+                guard rows.indices.contains(row) else { return nil }
+                let chars = Array(rows[row])
+                return .init(chars: chars, cols: Array(chars.indices), wrapped: false)
+            }
+            XCTAssertEqual(hit?.url.lastPathComponent, "회로도.kicad_sch")
+            XCTAssertEqual(hit?.line, 12)
+        }
+    }
+
+    func testSlashDoesNotJoinListProseOrAnotherURL() {
+        let url = "https://example.com/docs/"
+        for next in ["  - next", "  and then read", "  https://example.org/other", "  /tmp/log.txt"] {
+            XCTAssertEqual(probe(rows: [url, next], cols: 60, at: (0, 5))?.url.absoluteString, url)
+        }
+    }
+}
