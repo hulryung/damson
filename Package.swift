@@ -167,6 +167,7 @@ let package = Package(
             dependencies: ["DamsonKeeperCore", "DamsonControl"],
             path: "Sources/damson-keeper"
         ),
+        .testTarget(name: "DamsonWindowTests", dependencies: ["damson"]),
         .testTarget(
             name: "DamsonCrewTests",
             dependencies: ["DamsonCrew", "DamsonControl"],

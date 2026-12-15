@@ -69,6 +69,12 @@ Grab the latest `.dmg` from [GitHub Releases](https://github.com/hulryung/damson
 
 Damson is in active beta. The developer uses it as their daily-driver terminal and polishes it through daily dogfooding.
 
+## Tab placement
+
+In **Settings → Window**, choose **Compact** and set **Tab Bar Position** to **Top** (beside the traffic lights), **Bottom**, **Left**, or **Right**. The change applies to open Compact windows. Sidebars list tabs from top to bottom. Scroll to reach more tabs when the list is taller than the window.
+
+**Tab Transition** controls clicks and keyboard switches. Slide follows the tab order, Crossfade adds a short push along the same axis, and None switches instantly. Horizontal trackpad swipes follow your fingers in every layout.
+
 ## Running AI agents in Damson
 
 Damson can open, label and observe panes running Anthropic's `claude`, and there's a Claude

@@ -75,8 +75,7 @@ final class CompactWindow: NSWindow {
 
 /// Window controller dedicated to compact mode. A single NSWindow multiplexes N
 /// DamsonSessions. NSWindow's native tabs are disabled (`tabbingMode = .disallowed`)
-/// and a custom CompactTabBarView sits at the top of contentView so the tabs share a
-/// row with the traffic lights.
+/// and a custom CompactTabBarView occupies the configured window edge.
 ///
 /// Borrows the MainWindowController structure from hiterm (`~/dev/hiterm`).
 final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSwipeHandler, PaneTreeHosting, PaneCommandTarget {
@@ -94,20 +93,12 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         var agentSuffix: String?
     }
 
-    /// Animation intent threaded through `selectTab` / `addTab`. `.none` = instant
-    /// (today's behavior; restore, keyboard nav, tab-bar click, close-show-next).
-    /// `.create` = a brand-new tab's content fades + scales in (Task 2).
-    /// `.switch(fromIndex:towardRight:)` = the tab-switch crossfade/slide (Task 6);
-    /// carries the index we came **from**. `towardRight` is the direction the content
-    /// should travel, for the callers where the index sign is not the intent: ⌘→ off
-    /// the LAST tab wraps to index 0, and sliding rightward there — as the indices
-    /// imply — plays the animation backwards against the key that was pressed. nil
-    /// means derive it from the indices, which is right for a click or ⌘1…9, where
-    /// the index order IS what the user asked for.
+    /// For next/previous, preserve direction across wraparound. Clicks and
+    /// numbered shortcuts pass nil to follow the actual order on screen.
     enum TabTransition {
         case none
         case create
-        case `switch`(fromIndex: Int, towardRight: Bool?)
+        case `switch`(fromIndex: Int, towardNext: Bool?)
     }
     private(set) var tabs: [Tab] = []
     /// Which tab belongs to which group, held parallel to `tabs`. Every mutation of `tabs`
@@ -165,20 +156,13 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
     private var tabBarSolid: NSView!                    // for solid (theme-colored) mode — over the vibrancy
     private(set) var contentContainer: NSView!
     private static let tabBarHeight: CGFloat = 38
-    private var tabBarTopConstraint: NSLayoutConstraint!
+    private var positionConstraints: [NSLayoutConstraint] = []
+    private let titleStrip = NSView()
     /// Frame observers on the traffic lights — see `observeTrafficLights`.
     private var trafficLightObservers: [NSObjectProtocol] = []
     /// Identities of the buttons those observers are bound to, so a titlebar rebuild
     /// (which recreates the buttons) is detected and observation re-registers.
     private var observedTrafficLightIDs: [ObjectIdentifier] = []
-    private var tabBarBackgroundHeightConstraint: NSLayoutConstraint!
-    private var tabBarSolidHeightConstraint: NSLayoutConstraint!
-    /// Tab-bar top inset. Kept at 0 even in full screen so the tab bar shows as a single
-    /// top row. (Lowering it to make room for the menu bar created an empty band, making it
-    /// look like two rows — and since the menu bar is normally hidden in full screen and
-    /// only briefly overlaps on top-edge hover per standard macOS behavior, a single row is preferred.)
-    private var fullScreenTopInset: CGFloat { 0 }
-
     // Tab-slide motion. The trackpad swipe settle uses the longer duration: the
     // finger has already dragged the content most of the way, so the 0.42s is
     // just the release deceleration and reads as natural follow-through.
@@ -291,7 +275,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
     private func setupViews() {
         guard let contentView = window?.contentView else { return }
 
-        // Vibrancy laid under the titlebar area (background behind the traffic lights + tabs).
+        // Vibrancy behind the strip follows it to any edge.
         tabBarBackground = NSVisualEffectView()
         tabBarBackground.material = .hudWindow
         tabBarBackground.blendingMode = .behindWindow
@@ -310,7 +294,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         tabBar.translatesAutoresizingMaskIntoConstraints = false
         tabBar.onTabSelected = { [weak self] idx in
             guard let self = self else { return }
-            self.selectTab(idx, transition: .switch(fromIndex: self.currentIndex, towardRight: nil))
+            self.selectTab(idx, transition: .switch(fromIndex: self.currentIndex, towardNext: nil))
         }
         tabBar.onTabClosed = { [weak self] idx in self?.closeTab(idx) }
         tabBar.onNewTab = { [weak self] in self?.addNewTab() }
@@ -326,47 +310,26 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         }
         contentView.addSubview(tabBar)
 
-        // Container holding the session surfaces — fills below the tab bar.
+        // Container holding the session surfaces — fills the space beside the tab bar.
         contentContainer = NSView()
         contentContainer.translatesAutoresizingMaskIntoConstraints = false
         // Host for the tab-close animation overlay (snapshot layer) — made layer-backed up front.
         contentContainer.wantsLayer = true
         contentView.addSubview(contentContainer)
 
-        // Our tab bar is drawn in the titlebar's place (starting at 0). In full screen it is
-        // lowered by the menu-bar height (`tabBarTopConstraint.constant`) so the tabs aren't
-        // covered when the menu bar appears. tabBarBackground (vibrancy) covers from the very
-        // top down to below the tab bar as a single band.
-        let tabBarHeight = Self.tabBarHeight
-        let inset = fullScreenTopInset
-        tabBarTopConstraint = tabBar.topAnchor.constraint(
-            equalTo: contentView.topAnchor, constant: inset)
-        tabBarBackgroundHeightConstraint = tabBarBackground.heightAnchor.constraint(
-            equalToConstant: tabBarHeight + inset)
-        tabBarSolidHeightConstraint = tabBarSolid.heightAnchor.constraint(
-            equalToConstant: tabBarHeight + inset)
-
-        NSLayoutConstraint.activate([
-            tabBarBackground.topAnchor.constraint(equalTo: contentView.topAnchor),
-            tabBarBackground.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            tabBarBackground.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            tabBarBackgroundHeightConstraint,
-
-            tabBarSolid.topAnchor.constraint(equalTo: contentView.topAnchor),
-            tabBarSolid.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            tabBarSolid.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            tabBarSolidHeightConstraint,
-
-            tabBarTopConstraint,
-            tabBar.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            tabBar.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            tabBar.heightAnchor.constraint(equalToConstant: tabBarHeight),
-
-            contentContainer.topAnchor.constraint(equalTo: tabBar.bottomAnchor),
-            contentContainer.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            contentContainer.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            contentContainer.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-        ])
+        // Keep live sliding terminal layers inside their viewport on every edge.
+        contentContainer.layer?.masksToBounds = true
+        titleStrip.translatesAutoresizingMaskIntoConstraints = false
+        titleStrip.wantsLayer = true
+        contentView.addSubview(titleStrip)
+        for background in [tabBarBackground!, tabBarSolid!] {
+            NSLayoutConstraint.activate([
+                background.topAnchor.constraint(equalTo: tabBar.topAnchor),
+                background.bottomAnchor.constraint(equalTo: tabBar.bottomAnchor),
+                background.leftAnchor.constraint(equalTo: tabBar.leftAnchor),
+                background.rightAnchor.constraint(equalTo: tabBar.rightAnchor),
+            ])
+        }
 
         applyTabBarBackground()
         // Re-position the traffic lights after the window buttons are laid out. On the next
@@ -377,23 +340,63 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         }
     }
 
-    /// Update the tab-bar top inset and background height on full-screen enter/exit.
     private func updateFullScreenInset() {
-        let inset = fullScreenTopInset
-        tabBarTopConstraint?.constant = inset
-        tabBarBackgroundHeightConstraint?.constant = Self.tabBarHeight + inset
-        tabBarSolidHeightConstraint?.constant = Self.tabBarHeight + inset
+        applyTabBarPosition(.current)
         tabBar.needsLayout = true
+    }
+
+    private func applyTabBarPosition(_ position: TabBarPosition) {
+        guard let root = window?.contentView else { return }
+        let reserveTitle = position != .top && window?.styleMask.contains(.fullScreen) != true
+        guard positionConstraints.isEmpty || position != tabBar.position || titleStrip.isHidden == reserveTitle
+        else { return }
+        if !positionConstraints.isEmpty { tabTransitions.abortSwipeIfNeeded() }
+        NSLayoutConstraint.deactivate(positionConstraints)
+        tabBar.position = position
+        titleStrip.isHidden = !reserveTitle
+        let bar = tabBar!
+        let body = contentContainer!
+        positionConstraints = [
+            titleStrip.topAnchor.constraint(equalTo: root.topAnchor),
+            titleStrip.leftAnchor.constraint(equalTo: root.leftAnchor),
+            titleStrip.rightAnchor.constraint(equalTo: root.rightAnchor),
+            titleStrip.heightAnchor.constraint(equalToConstant: reserveTitle ? Self.tabBarHeight : 0),
+            body.topAnchor.constraint(equalTo: position == .top ? bar.bottomAnchor : titleStrip.bottomAnchor),
+            body.bottomAnchor.constraint(equalTo: position == .bottom ? bar.topAnchor : root.bottomAnchor),
+            body.leftAnchor.constraint(equalTo: position == .left ? bar.rightAnchor : root.leftAnchor),
+            body.rightAnchor.constraint(equalTo: position == .right ? bar.leftAnchor : root.rightAnchor),
+        ]
+        if position.isVertical {
+            positionConstraints += [
+                bar.topAnchor.constraint(equalTo: titleStrip.bottomAnchor),
+                bar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+                position == .left ? bar.leftAnchor.constraint(equalTo: root.leftAnchor)
+                    : bar.rightAnchor.constraint(equalTo: root.rightAnchor),
+                // A fixed width preserves the CLI's cell-delta window resizing.
+                bar.widthAnchor.constraint(equalToConstant: 168),
+            ]
+        } else {
+            positionConstraints += [
+                bar.leftAnchor.constraint(equalTo: root.leftAnchor),
+                bar.rightAnchor.constraint(equalTo: root.rightAnchor),
+                position == .top ? bar.topAnchor.constraint(equalTo: root.topAnchor)
+                    : bar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+                bar.heightAnchor.constraint(equalToConstant: Self.tabBarHeight),
+            ]
+        }
+        NSLayoutConstraint.activate(positionConstraints)
     }
 
     /// Tab-bar background: solid theme background color by default, with transparent (frosted) selectable via settings.
     func applyTabBarBackground() {
+        applyTabBarPosition(.current)
         let transparent = UserDefaults.standard.bool(forKey: "damson.tabBarTransparent")
         tabBarSolid?.isHidden = transparent
         let theme = activeSession?.config.theme ?? DamsonConfig.fromUserDefaults().theme
         let bg = (theme.background.usingColorSpace(.sRGB)) ?? theme.background
         // The selected tab's Chrome-style shape is filled with the EXACT content
         // background, so tab and terminal read as one connected surface.
+        titleStrip.layer?.backgroundColor = bg.cgColor
         tabBar?.contentFill = bg
         if !transparent {
             // Slightly darken the current theme background color (active session → settings value if none) for a titlebar feel.
@@ -700,7 +703,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         guard toggleGroupCollapsed(named: name) == .ok, wasCollapsed else { return }
         guard let group = groupLayout.group(named: name),
               let first = groupLayout.range(of: group.id)?.first else { return }
-        selectTab(first, transition: .switch(fromIndex: currentIndex, towardRight: nil))
+        selectTab(first, transition: .switch(fromIndex: currentIndex, towardNext: nil))
     }
 
     /// Fold or unfold a group by name, from `toggleGroupFromHeader` or the control socket.
@@ -912,23 +915,21 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         // completes costs nothing up front AND is pixel-faithful — the dim/border overlay
         // layers ride along live (the snapshot composited the Metal frame OVER the dim
         // scrim, so inactive panes flashed undimmed during the slide).
-        var switchOutgoing: (tree: PaneTreeView, fromIndex: Int, towardRight: Bool?)?
+        var switchOutgoing: (tree: PaneTreeView, fromIndex: Int, towardNext: Bool?)?
         var reentry = TabTransitionCoordinator.SwitchReentry()
-        if case .switch(let fromIndex, let towardRight) = transition,
+        if case .switch(let fromIndex, let towardNext) = transition,
            Motion.enabled,
            TabTransitionStyle.current != .none,
            fromIndex >= 0, fromIndex < tabs.count, fromIndex != index {
             let outgoing = tabs[fromIndex].tree
             // Only animate if that tree is actually the one on screen right now.
             if outgoing.superview === contentContainer {
-                switchOutgoing = (outgoing, fromIndex, towardRight)
+                switchOutgoing = (outgoing, fromIndex, towardNext)
                 // Capture current on-screen positions NOW, before the detach/reset below
                 // clears the incoming tree's in-flight animation — so a reversed switch
                 // continues from where the two trees currently are.
-                reentry.incomingX = tabTransitions.inFlightSwitchTranslationX(tabs[index].tree.layer)
-                reentry.outgoingX = tabTransitions.inFlightSwitchTranslationX(outgoing.layer)
-                reentry.incomingOpacity = tabTransitions.inFlightSwitchOpacity(tabs[index].tree.layer)
-                reentry.outgoingOpacity = tabTransitions.inFlightSwitchOpacity(outgoing.layer)
+                (reentry.incomingOffset, reentry.incomingOpacity) = tabTransitions.inFlightSwitch(tabs[index].tree)
+                (reentry.outgoingOffset, reentry.outgoingOpacity) = tabTransitions.inFlightSwitch(outgoing)
             }
         }
 
@@ -991,7 +992,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         if let out = switchOutgoing, out.tree !== tree {
             tabTransitions.parkIncomingForSwitch(incoming: tree, outgoing: out.tree,
                                                  fromIndex: out.fromIndex, toIndex: index,
-                                                 towardRight: out.towardRight, reentry: reentry)
+                                                 towardNext: out.towardNext, reentry: reentry)
         }
 
         // Every pane in the incoming tab must repaint its current grid — not just the
@@ -1014,7 +1015,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         if let out = switchOutgoing, out.tree !== tree {
             tabTransitions.animateTabSwitch(incoming: tree, outgoing: out.tree,
                                             fromIndex: out.fromIndex, toIndex: index,
-                                            towardRight: out.towardRight, reentry: reentry)
+                                            towardNext: out.towardNext, reentry: reentry)
         }
     }
 
@@ -1398,13 +1399,13 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
 
     // MARK: - Tab keyboard navigation
 
-    /// Cmd+Shift+] / Ctrl+Tab / ⌘→ — next tab (wrap). Always slides leftward, wrap
+    /// Cmd+Shift+] / Ctrl+Tab / ⌘→ — next tab (wrap). Always advances, wrap
     /// included: "next" is one direction to the user no matter what it does to the index.
     @objc func selectNextTab(_ sender: Any?) {
         guard !tabs.isEmpty else { return }
         let from = currentIndex
         selectTab((currentIndex + 1) % tabs.count,
-                  transition: .switch(fromIndex: from, towardRight: true))
+                  transition: .switch(fromIndex: from, towardNext: true))
     }
 
     /// Cmd+Shift+[ / Ctrl+Shift+Tab / ⌘← — previous tab (wrap). Mirror of the above.
@@ -1412,7 +1413,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         guard !tabs.isEmpty else { return }
         let from = currentIndex
         selectTab((currentIndex - 1 + tabs.count) % tabs.count,
-                  transition: .switch(fromIndex: from, towardRight: false))
+                  transition: .switch(fromIndex: from, towardNext: false))
     }
 
     /// Cmd+1..9 — the nth tab (9 is the last tab). NSMenuItem.tag holds the 1-based number.
@@ -1421,7 +1422,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         let n = item.tag
         let idx = (n == 9) ? tabs.count - 1 : n - 1
         if idx >= 0 && idx < tabs.count {
-            selectTab(idx, transition: .switch(fromIndex: currentIndex, towardRight: nil))
+            selectTab(idx, transition: .switch(fromIndex: currentIndex, towardNext: nil))
         }
     }
 

@@ -8,13 +8,18 @@ import AppKit
 final class TabGroupHeaderView: NSView, ImmediateTitlebarClick {
     var onToggle: (() -> Void)?
     var onRename: ((String) -> Void)?
-    /// Drag-to-reorder the whole group. `dx` is the cursor's horizontal offset from the
+    /// Drag-to-reorder the whole group. `dx` is the cursor's offset along the strip from the
     /// grab point, matching what a tab reports.
     var onDragBegan: (() -> Void)?
     var onDragMoved: ((CGFloat) -> Void)?
     var onDragEnded: (() -> Void)?
 
-    private var dragStartX: CGFloat?
+    private func dragCoordinate(_ event: NSEvent) -> CGFloat {
+        let position = (superview as? CompactTabBarView)?.position ?? .top
+        return position.coordinate(event.locationInWindow)
+    }
+
+    private var dragStartOffset: CGFloat?
     private var didDrag = false
 
     private let dot = NSView()
@@ -131,13 +136,13 @@ final class TabGroupHeaderView: NSView, ImmediateTitlebarClick {
     // grab that moves reorders the group instead of collapsing it under the cursor.
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2 { beginRename(); return }
-        dragStartX = convert(event.locationInWindow, from: nil).x
+        dragStartOffset = dragCoordinate(event)
         didDrag = false
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start = dragStartX else { return }
-        let dx = convert(event.locationInWindow, from: nil).x - start
+        guard let start = dragStartOffset else { return }
+        let dx = dragCoordinate(event) - start
         if !didDrag {
             // A few pixels of slop, so a click with an unsteady hand still folds.
             guard abs(dx) > 3 else { return }
@@ -148,8 +153,8 @@ final class TabGroupHeaderView: NSView, ImmediateTitlebarClick {
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer { dragStartX = nil; didDrag = false }
-        guard dragStartX != nil else { return }
+        defer { dragStartOffset = nil; didDrag = false }
+        guard dragStartOffset != nil else { return }
         if didDrag { onDragEnded?() } else { onToggle?() }
     }
 

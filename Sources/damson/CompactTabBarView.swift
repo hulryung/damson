@@ -10,12 +10,7 @@ import DamsonTerminal  // Motion (shared animation timing)
 /// it and skips the delay.
 protocol ImmediateTitlebarClick: NSView {}
 
-/// Custom tab bar for compact mode only. Disables NSWindow's native tabs
-/// (tabbingMode = .disallowed) and places this at the very top of contentView → tabs
-/// appear in the same row as the traffic lights.
-///
-/// Layout:
-///   [80pt reserved (traffic-light area)][tab 1][tab 2]...[tab N][+ new tab][margin]
+/// Compact tabs run left to right at the top/bottom, top to bottom on either side.
 ///
 /// Reorder: the bar lives in the window's titlebar region, where the window
 /// server normally eats horizontal drags as a window-move before they reach a
@@ -25,6 +20,22 @@ protocol ImmediateTitlebarClick: NSView {}
 /// monitor only watches the chord; the slide animations ride AppKit's normal
 /// display cycle.
 final class CompactTabBarView: NSView {
+    var position: TabBarPosition = .top {
+        didSet {
+            guard position != oldValue else { return }
+            selectionPill.removeAllAnimations()
+            pillDisplayedIndex = -1
+            pillPathSize = .zero
+            scrollOffset = 0
+            revealSelection = true
+            needsLayout = true
+        }
+    }
+    private var scrollOffset: CGFloat = 0
+    private var overflow: CGFloat = 0
+    private var revealSelection = true
+    private var lastHeight: CGFloat = 0
+
     var onTabSelected: ((Int) -> Void)?
     var onTabClosed: ((Int) -> Void)?
     var onNewTab: (() -> Void)?
@@ -98,7 +109,7 @@ final class CompactTabBarView: NSView {
     // lights are hidden, so drop the reservation and let tabs start from the left edge
     // (removes the awkward empty gap).
     private var leadingReservation: CGFloat {
-        (window?.styleMask.contains(.fullScreen) ?? false) ? 12 : 80
+        position != .top || window?.styleMask.contains(.fullScreen) == true ? 12 : 80
     }
     private let trailingReservation: CGFloat = 12
     private let tabSpacing: CGFloat = 2
@@ -121,6 +132,7 @@ final class CompactTabBarView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        layer?.masksToBounds = true
         // Transparent — so the NSVisualEffectView behind it shows through.
         layer?.backgroundColor = NSColor.clear.cgColor
 
@@ -183,11 +195,16 @@ final class CompactTabBarView: NSView {
     private var groupBands: [String: CALayer] = [:]
 
     func update(titles: [String], selectedIndex: Int, groups: [GroupSlot?] = []) {
+        if self.selectedIndex != selectedIndex || titles.count != tabButtons.count {
+            revealSelection = true
+        }
         self.selectedIndex = selectedIndex
         self.groupSlots = groups.count == titles.count ? groups : Array(repeating: nil, count: titles.count)
+        let oldHidden = hiddenTabs
         hiddenTabs = Set(self.groupSlots.enumerated().compactMap { i, slot in
             (slot?.collapsed == true) ? i : nil
         })
+        if hiddenTabs != oldHidden { revealSelection = true }
         rebuildGroupHeaders()
         // When only titles/selection change (the common case — every PTY title
         // refresh calls here), reuse the existing buttons in place. Recreating
@@ -378,7 +395,7 @@ final class CompactTabBarView: NSView {
     /// a window's title bar to…").
     /// Tab buttons / close / + buttons are separate subviews, so hitTest routes to them and they never reach here.
     override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2, !reorderModeActive {
+        if position == .top, event.clickCount == 2, !reorderModeActive {
             window?.performZoom(nil)
             return
         }
@@ -389,23 +406,36 @@ final class CompactTabBarView: NSView {
     /// than recomputed: with group headers on the row, and folded groups giving their width
     /// back, positions are no longer `i * (perTab + spacing)` and a formula would drift from
     /// what is on screen the moment a group exists.
-    private var restingX: [CGFloat] = []
+    private var restingOffsets: [CGFloat] = []
 
-    private func tabBaseX(_ i: Int) -> CGFloat {
-        guard restingX.indices.contains(i) else {
-            return leadingReservation + CGFloat(i) * (perTab + tabSpacing)
-        }
-        return restingX[i]
+    // Distances along the strip increase toward later tabs, including during drag.
+    private func origin(of view: NSView) -> CGFloat {
+        position.isVertical ? bounds.height - view.frame.maxY : view.frame.minX
     }
 
-    /// The model is already in its final order. Animate the remaining horizontal
+    private func move(_ view: NSView, to distance: CGFloat) {
+        if position.isVertical {
+            view.frame.origin.y = bounds.height - distance - view.frame.height
+        } else {
+            view.frame.origin.x = distance
+        }
+    }
+
+    private func tabBaseOffset(_ i: Int) -> CGFloat {
+        guard restingOffsets.indices.contains(i) else {
+            return leadingReservation + CGFloat(i) * (perTab + tabSpacing)
+        }
+        return restingOffsets[i]
+    }
+
+    /// The model is already in its final order. Animate the remaining
     /// distance from where this tab was visible when the mouse was released.
-    private func settle(_ button: TabButton, fromX: CGFloat) {
+    private func settle(_ button: TabButton, fromOffset: CGFloat) {
         guard let layer = button.layer else { return }
         layer.removeAnimation(forKey: "reorderSlide")
-        let offset = fromX - button.frame.minX
+        let offset = (fromOffset - origin(of: button)) * (position.isVertical ? -1 : 1)
         guard abs(offset) > 0.5, Motion.enabled else { return }
-        let spring = CASpringAnimation(keyPath: "position.x")
+        let spring = CASpringAnimation(keyPath: position.isVertical ? "position.y" : "position.x")
         spring.isAdditive = true
         spring.fromValue = offset
         spring.toValue = 0
@@ -434,18 +464,19 @@ final class CompactTabBarView: NSView {
     /// would not have put it.
     private func headerWidth(at index: Int) -> CGFloat {
         guard let header = groupHeaders[index] else { return 0 }
+        if position.isVertical { return tabHeight }
         return max(hardMinHeaderWidth, (header.preferredWidth * headerScale).rounded())
     }
 
     private func updateDrag(_ dx: CGFloat, _ screenPoint: NSPoint) {
         guard let idx = draggingIndex, idx < tabButtons.count else { return }
         let btn = tabButtons[idx]
-        // Pulled out of the bar? Measured against the bar's own height rather than a fixed
-        // number of points, so it scales with the row. Vertical only: sliding along the row
-        // is the reorder gesture and must stay one.
+        // Only dragging across the strip can detach a tab. Allow a titlebar's
+        // worth of slack past either edge before treating it as a window move.
         if let win = window {
             let inBar = convert(win.convertPoint(fromScreen: screenPoint), from: nil)
-            draggedOut = inBar.y < -bounds.height || inBar.y > bounds.height * 2
+            draggedOut = position.isVertical ? (inBar.x < -38 || inBar.x > bounds.width + 38)
+                : inBar.y < -bounds.height || inBar.y > bounds.height * 2
             btn.alphaValue = draggedOut ? 0.55 : 1
         }
         dragOffset = dx
@@ -457,15 +488,15 @@ final class CompactTabBarView: NSView {
     /// Use resting coordinates throughout so reversing direction retraces the same path.
     private func positionDraggedTabs() {
         guard let idx = draggingIndex else { return }
-        let x = tabBaseX(idx) + dragOffset
+        let x = tabBaseOffset(idx) + dragOffset
         let stride = perTab + tabSpacing
         var target = idx
         var foldedHeaderCenter: CGFloat = 0
         let animate = Motion.enabled
-        tabButtons[idx].frame.origin.x = x
+        move(tabButtons[idx], to: x)
         for i in tabButtons.indices where i != idx {
             let direction: CGFloat = i > idx ? 1 : -1
-            let base = tabBaseX(i)
+            let base = tabBaseOffset(i)
             let fraction: CGFloat
             if hiddenTabs.contains(i) {
                 // A folded group has one visible handle. Its members must all
@@ -482,9 +513,9 @@ final class CompactTabBarView: NSView {
             if crossed { target += i > idx ? 1 : -1 }
             let eased = animate ? progress * progress * (3 - 2 * progress) : (crossed ? 1.0 : 0.0)
             let shift = -direction * stride * eased
-            tabButtons[i].frame.origin.x = base + shift
+            move(tabButtons[i], to: base + shift)
             if let header = groupHeaders[i] {
-                header.frame.origin.x = base - headerWidth(at: i) - tabSpacing + shift
+                move(header, to: base - headerWidth(at: i) - tabSpacing + shift)
             }
         }
         dragTargetIndex = target
@@ -496,7 +527,7 @@ final class CompactTabBarView: NSView {
     // out of the group — which for a group of one would destroy the thing being dragged — so
     // the header is the handle for moving the group itself.
 
-    private var groupDrag: (name: String, first: Int, count: Int, startX: CGFloat)?
+    private var groupDrag: (name: String, first: Int, count: Int, startOffset: CGFloat)?
     var onGroupMoved: ((String, Int) -> Void)?
 
     private func beginGroupDrag(_ name: String, firstTab: Int) {
@@ -506,7 +537,7 @@ final class CompactTabBarView: NSView {
         var i = firstTab
         while i < groupSlots.count, groupSlots[i]?.name == name { count += 1; i += 1 }
         guard count > 0 else { return }
-        groupDrag = (name, firstTab, count, tabBaseX(firstTab))
+        groupDrag = (name, firstTab, count, tabBaseOffset(firstTab))
         if let header = groupHeaders[firstTab] { header.layer?.zPosition = 10 }
         for j in firstTab..<(firstTab + count) where j < tabButtons.count {
             tabButtons[j].layer?.zPosition = 10
@@ -517,10 +548,10 @@ final class CompactTabBarView: NSView {
         guard let drag = groupDrag else { return }
         // The whole block tracks the cursor together.
         if let header = groupHeaders[drag.first] {
-            header.frame.origin.x = drag.startX - headerWidth(at: drag.first) - tabSpacing + dx
+            move(header, to: drag.startOffset - headerWidth(at: drag.first) - tabSpacing + dx)
         }
         for j in drag.first..<(drag.first + drag.count) where j < tabButtons.count {
-            tabButtons[j].frame.origin.x = tabBaseX(j) + dx
+            move(tabButtons[j], to: tabBaseOffset(j) + dx)
         }
         layoutGroupBands()
     }
@@ -535,10 +566,10 @@ final class CompactTabBarView: NSView {
         // Where the block's leading edge came to rest, as an index among the tabs that are
         // NOT in this group — the same space `moveGroup` inserts into.
         let block = Set(drag.first..<(drag.first + drag.count))
-        let leadX = tabButtons.indices.contains(drag.first) ? tabButtons[drag.first].frame.minX : drag.startX
+        let leadOffset = tabButtons.indices.contains(drag.first) ? origin(of: tabButtons[drag.first]) : drag.startOffset
         let target = tabButtons.indices.filter { j in
             guard !block.contains(j) else { return false }
-            return tabBaseX(j) + (hiddenTabs.contains(j) ? 0 : perTab / 2) < leadX
+            return tabBaseOffset(j) + (hiddenTabs.contains(j) ? 0 : perTab / 2) < leadOffset
         }.count
         onGroupMoved?(drag.name, target)
     }
@@ -561,7 +592,7 @@ final class CompactTabBarView: NSView {
 
         // Buttons are reused by index on refresh; carry the visible origins
         // through the same permutation as the titles before settling the row.
-        var origins = tabButtons.map { $0.frame.minX }
+        var origins = tabButtons.map { origin(of: $0) }
         if !outside, target != idx {
             let moved = origins.remove(at: idx)
             origins.insert(moved, at: target)
@@ -570,12 +601,16 @@ final class CompactTabBarView: NSView {
         needsLayout = true
         layoutSubtreeIfNeeded()
         for (button, x) in zip(tabButtons, origins) where !button.isHidden {
-            settle(button, fromX: x)
+            settle(button, fromOffset: x)
         }
     }
 
     override func layout() {
         super.layout()
+        if position.isVertical {
+            layoutSidebar()
+            return
+        }
         let btnSize: CGFloat = 24
         // dev label — at the far right. newTabButton sits to its left.
         var rightEdge = bounds.width - trailingReservation
@@ -619,19 +654,19 @@ final class CompactTabBarView: NSView {
         perTab = max(hardMinTabWidth, min(maxTabWidth, available / count))
         // Flush with the bar's bottom edge — the selected tab's shape continues into
         // the content area below, Chrome-style.
-        let tabY: CGFloat = 0
+        let tabY: CGFloat = position == .bottom ? bounds.height - tabHeight : 0
 
         // One left-to-right pass so headers and tabs cannot disagree about where the run
         // starts: each group's header is placed immediately before its own first tab.
         var x = leadingReservation
-        restingX = Array(repeating: leadingReservation, count: tabButtons.count)
+        restingOffsets = Array(repeating: leadingReservation, count: tabButtons.count)
         for (i, btn) in tabButtons.enumerated() {
             if let header = groupHeaders[i] {
                 let w = headerWidth(at: i)
                 header.frame = NSRect(x: x, y: tabY, width: w, height: tabHeight)
                 x += w + tabSpacing
             }
-            restingX[i] = x
+            restingOffsets[i] = x
             guard !hiddenTabs.contains(i) else {
                 // Folded away: park it under its header so any animation that reads the
                 // frame has something sane rather than a stale position from before.
@@ -645,6 +680,53 @@ final class CompactTabBarView: NSView {
         // trailing reservation — otherwise a row that still overruns leaves it drawn on top
         // of a tab instead of at the end.
         newTabButton.frame.origin.x = max(leadingReservation, min(x + 4, rightEdge - btnSize))
+        finishLayout()
+    }
+
+    private func layoutSidebar() {
+        perTab = tabHeight
+        let stride = tabHeight + tabSpacing
+        let rows = tabButtons.count - hiddenTabs.count + groupHeaders.count
+        let footer = 8 + CGFloat(rows) * stride
+        overflow = max(0, footer + 36 - bounds.height)
+        // Keep the active row visible on selection/resize. A PTY title refresh
+        // must not undo manual scrolling through a long list.
+        if revealSelection || lastHeight != bounds.height {
+            let preceding = tabButtons.indices.prefix(max(0, selectedIndex))
+            let row = preceding.filter { !hiddenTabs.contains($0) }.count
+                + groupHeaders.keys.filter { $0 <= selectedIndex }.count
+            let top = CGFloat(row) * stride
+            scrollOffset = min(top, max(scrollOffset, top + stride + 16 - bounds.height))
+            revealSelection = false
+            lastHeight = bounds.height
+        }
+        scrollOffset = min(overflow, max(0, scrollOffset))
+        var distance = 8 - scrollOffset
+        let width = max(0, bounds.width - 16)
+        func rowFrame() -> NSRect {
+            NSRect(x: 8, y: bounds.height - distance - tabHeight, width: width, height: tabHeight)
+        }
+        restingOffsets = []
+        for (i, button) in tabButtons.enumerated() {
+            if let header = groupHeaders[i] {
+                header.frame = rowFrame()
+                distance += stride
+            }
+            restingOffsets.append(distance)
+            button.frame = rowFrame()
+            if !hiddenTabs.contains(i) { distance += stride }
+        }
+        let y = bounds.height - distance - 28
+        newTabButton.frame = NSRect(x: 10, y: y, width: 24, height: 24)
+        if let dev = devLabel {
+            dev.sizeToFit()
+            let w = min(dev.frame.width, max(0, bounds.width - 48))
+            dev.frame = NSRect(x: bounds.width - w - 10, y: y + 4, width: w, height: 16)
+        }
+        finishLayout()
+    }
+
+    private func finishLayout() {
         positionDraggedTabs()
         updatePillPathIfNeeded()
         layoutSeparators()
@@ -659,7 +741,8 @@ final class CompactTabBarView: NSView {
     /// swipe track/settle) go through this, so the shape follows the exact same motion
     /// the plain pill did.
     private func pillFrame(for tabFrame: NSRect) -> NSRect {
-        NSRect(x: tabFrame.minX - pillCorner, y: 0,
+        if position.isVertical { return tabFrame }
+        return NSRect(x: tabFrame.minX - pillCorner, y: tabFrame.minY,
                width: tabFrame.width + pillCorner * 2, height: tabHeight)
     }
 
@@ -667,12 +750,18 @@ final class CompactTabBarView: NSView {
     /// top corners, bottom corners flaring OUTWARD into the bar's bottom edge — the
     /// curve that makes the tab look attached to the surface below rather than floating.
     private func updatePillPathIfNeeded() {
-        let size = CGSize(width: perTab + pillCorner * 2, height: tabHeight)
+        let size = CGSize(width: position.isVertical ? max(0, bounds.width - 16) : perTab + pillCorner * 2,
+                          height: tabHeight)
         guard size != pillPathSize else { return }
         pillPathSize = size
         let r = pillCorner
         let w = size.width
         let h = size.height
+        if position.isVertical {
+            selectionPill.path = CGPath(roundedRect: CGRect(origin: .zero, size: size),
+                                        cornerWidth: r, cornerHeight: r, transform: nil)
+            return
+        }
         let p = CGMutablePath()
         p.move(to: CGPoint(x: 0, y: 0))
         // Bottom-left flare: outward quarter-arc up into the tab's left edge.
@@ -691,7 +780,12 @@ final class CompactTabBarView: NSView {
         p.addArc(center: CGPoint(x: w, y: r), radius: r,
                  startAngle: .pi, endAngle: .pi * 1.5, clockwise: false)
         p.closeSubpath()
-        selectionPill.path = p
+        if position == .bottom {
+            var flip = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: h)
+            selectionPill.path = p.copy(using: &flip)
+        } else {
+            selectionPill.path = p
+        }
     }
 
     /// Thin vertical dividers on the boundaries between tabs. The two boundaries
@@ -753,7 +847,7 @@ final class CompactTabBarView: NSView {
     }
 
     private func layoutSeparators() {
-        let needed = max(0, tabButtons.count - 1)
+        let needed = position.isVertical ? 0 : max(0, tabButtons.count - 1)
         while separators.count < needed {
             let sep = CALayer()
             sep.backgroundColor = NSColor.white.withAlphaComponent(0.14).cgColor
@@ -771,7 +865,7 @@ final class CompactTabBarView: NSView {
         for (b, sep) in separators.enumerated() {
             // Boundary b sits between tab b and tab b+1.
             let x = tabButtons[b].frame.maxX + tabSpacing / 2
-            sep.frame = NSRect(x: x.rounded(), y: (tabHeight - sepHeight) / 2,
+            sep.frame = NSRect(x: x.rounded(), y: tabButtons[b].frame.midY - sepHeight / 2,
                                width: 1, height: sepHeight)
             // A boundary touching a folded-away tab has no two tabs to divide, and a group
             // header already draws the edge in front of its own run.
@@ -856,8 +950,8 @@ final class CompactTabBarView: NSView {
         }
 
         CATransaction.begin()
-        if isSwitch && Motion.enabled {
-            // Crossfade/none: a plain settle in step with the content.
+        if isSwitch && Motion.enabled && TabTransitionStyle.current == .crossfade {
+            // Crossfade: a plain settle in step with the content.
             CATransaction.setAnimationDuration(Motion.duration)
             CATransaction.setAnimationTimingFunction(Motion.timing)
         } else {
@@ -888,6 +982,11 @@ extension CompactTabBarView {
     override func scrollWheel(with event: NSEvent) {
         // Dominant axis: a mouse wheel gives dy, a trackpad swipe across the bar dx.
         let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+        if position.isVertical, overflow > 0, abs(dy) > abs(dx) {
+            scrollOffset = min(overflow, max(0, scrollOffset - dy * (event.hasPreciseScrollingDeltas ? 1 : tabHeight)))
+            needsLayout = true
+            return
+        }
         let delta = abs(dx) > abs(dy) ? dx : dy
 
         guard event.hasPreciseScrollingDeltas else {
@@ -952,7 +1051,12 @@ private final class TabButton: NSView, ImmediateTitlebarClick {
     var onDragMoved: ((CGFloat, NSPoint) -> Void)?
     var onDragEnded: (() -> Void)?
 
-    private var dragStartX: CGFloat?
+    private func dragCoordinate(_ event: NSEvent) -> CGFloat {
+        let position = (superview as? CompactTabBarView)?.position ?? .top
+        return position.coordinate(event.locationInWindow)
+    }
+
+    private var dragStartOffset: CGFloat?
     private var didDrag = false
 
     private let titleLabel = NSTextField(labelWithString: "")
@@ -1123,13 +1227,13 @@ private final class TabButton: NSView, ImmediateTitlebarClick {
     override func mouseDown(with event: NSEvent) {
         // Claim the sequence; the click is acted on in mouseUp, a drag (in
         // reorder mode) in mouseDragged.
-        dragStartX = event.locationInWindow.x
+        dragStartOffset = dragCoordinate(event)
         didDrag = false
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let startX = dragStartX, isReorderActive?() == true else { return }
-        let dx = event.locationInWindow.x - startX
+        guard let startOffset = dragStartOffset, isReorderActive?() == true else { return }
+        let dx = dragCoordinate(event) - startOffset
         if !didDrag, abs(dx) > 4 {
             didDrag = true
             onDragBegan?()
@@ -1146,7 +1250,7 @@ private final class TabButton: NSView, ImmediateTitlebarClick {
         } else {
             onClick?()
         }
-        dragStartX = nil
+        dragStartOffset = nil
         didDrag = false
     }
 

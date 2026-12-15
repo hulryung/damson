@@ -11,6 +11,7 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.scrollbackLines") private var scrollbackLines: Int = 10_000
     @AppStorage("damson.restoreScrollback") private var restoreScrollback: Bool = false
     @AppStorage("damson.keepSessionsOnRestart") private var keepSessionsOnRestart: Bool = false
+    @AppStorage("damson.tabBarPosition") private var tabBarPositionRaw: String = TabBarPosition.top.rawValue
     @AppStorage("damson.tabBarStyle") private var tabBarStyleRaw: String = TabBarStyle.compact.rawValue
     @AppStorage("damson.imeStyle") private var imeStyleRaw: String = IMECompositionStyle.none.rawValue
     @AppStorage("damson.theme") private var themeName: String = DamsonTheme.defaultDark.name
@@ -236,6 +237,16 @@ struct DamsonSettingsView: View {
                     }
                 }
                 .setting("damson.tabBarStyle")
+                Picker("Tab Bar Position", selection: $tabBarPositionRaw) {
+                    ForEach(TabBarPosition.allCases, id: \.rawValue) { position in
+                        Text(position == .top ? "Top (next to the traffic lights)" : position.rawValue.capitalized)
+                            .tag(position.rawValue)
+                    }
+                }
+                .setting("damson.tabBarPosition")
+                .disabled(tabBarStyleRaw != TabBarStyle.compact.rawValue)
+                .onChange(of: tabBarPositionRaw) { _ in postChanged() }
+                caption("Compact windows only. Clicks and keyboard switches follow the tab order horizontally or vertically. Trackpad swipes follow your fingers horizontally.")
                 Toggle("Transparent tab bar", isOn: $tabBarTransparent)
                     .setting("damson.tabBarTransparent")
                 caption("When off (default), the tab bar is a solid theme background color; when on, it's frosted-glass translucent.")

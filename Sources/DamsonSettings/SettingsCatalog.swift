@@ -95,6 +95,8 @@ public enum SettingsCatalog {
         // Window
         SettingItem("damson.tabBarStyle", "Tab bar", .window, "Window", .string("compact"),
                     keywords: ["tabs", "탭"]),
+        SettingItem("damson.tabBarPosition", "Tab bar position", .window, "Window", .string("top"),
+                    keywords: ["sidebar", "left", "right", "bottom", "vertical", "탭", "위치", "세로"]),
         SettingItem("damson.tabBarTransparent", "Transparent tab bar", .window, "Window", .bool(false),
                     keywords: ["frosted", "translucent", "탭", "투명"]),
         SettingItem("damson.showScrollbar", "Always show scrollbar", .window, "Window", .bool(false),
