@@ -124,3 +124,92 @@ extension TabBarPositionTests {
         }
     }
 }
+
+extension TabBarPositionTests {
+    @MainActor
+    func testSidebarFooterResizeAndHoverOnBothEdges() throws {
+        _ = NSApplication.shared
+        let defaults = UserDefaults.standard
+        let original = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        let saved = defaults.object(forKey: TabSidebarDivider.widthKey)
+        defer {
+            defaults.setVolatileDomain(original, forName: UserDefaults.argumentDomain)
+            defaults.set(saved, forKey: TabSidebarDivider.widthKey)
+        }
+        defaults.removeObject(forKey: TabSidebarDivider.widthKey)
+        var settings = original
+        for position in [TabBarPosition.left, .right] {
+            settings["damson.animations"] = position == .right
+            settings["damson.tabBarPosition"] = position.rawValue
+            settings["damson.tabSidebarAutoHide"] = false
+            defaults.setVolatileDomain(settings, forName: UserDefaults.argumentDomain)
+            let controller = CompactWindowController(firstTab: .init(argv: ["/bin/cat"]), badgeText: "v0.13.0")
+            let root = try XCTUnwrap(controller.window?.contentView)
+            let bar = try XCTUnwrap(controller.tabBar)
+            let divider = try XCTUnwrap(root.subviews.compactMap { $0 as? TabSidebarDivider }.first)
+            let badge = try XCTUnwrap(root.subviews.compactMap { $0 as? NSTextField }.first)
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(bar.frame.width, 168)
+            XCTAssertEqual(badge.frame.minY, 10)
+            XCTAssertLessThan(badge.frame.maxY, bar.frame.minY)
+            let footer = badge.frame
+            bar.update(titles: (0..<40).map { "Terminal \($0)" }, selectedIndex: 39)
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(badge.frame, footer)
+            let x = divider.frame.midX
+            func mouse(_ type: NSEvent.EventType, _ x: CGFloat, clicks: Int = 1) throws -> NSEvent {
+                try XCTUnwrap(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: 120),
+                    modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 1,
+                    clickCount: clicks, pressure: 1))
+            }
+            XCTAssertTrue(root.hitTest(NSPoint(x: x, y: 120)) === divider)
+            divider.mouseDown(with: try mouse(.leftMouseDown, x))
+            let end = x + (position == .left ? 80 : -80)
+            divider.mouseDragged(with: try mouse(.leftMouseDragged, end))
+            divider.mouseUp(with: try mouse(.leftMouseUp, end))
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(bar.frame.width, 248)
+            XCTAssertEqual(TabSidebarDivider.savedWidth, 248)
+            controller.window?.setContentSize(NSSize(width: 480, height: 240))
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(controller.contentContainer.frame.width, 300)
+            XCTAssertEqual(bar.frame.width, 180)
+            controller.window?.setContentSize(NSSize(width: 900, height: 600))
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(bar.frame.width, 248)
+
+            settings["damson.tabSidebarAutoHide"] = true
+            defaults.setVolatileDomain(settings, forName: UserDefaults.argumentDomain)
+            controller.applyTabBarBackground()
+            root.layoutSubtreeIfNeeded()
+            let terminal = controller.contentContainer.frame
+            XCTAssertEqual(bar.frame.width, 76)
+            XCTAssertTrue(divider.isHidden)
+            XCTAssertGreaterThanOrEqual(badge.frame.minX, bar.frame.minX)
+            XCTAssertLessThanOrEqual(badge.frame.maxX, bar.frame.maxX)
+            let event = try mouse(.mouseMoved, x)
+            controller.mouseEntered(with: event)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.30))
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(bar.frame.width, 248)
+            XCTAssertEqual(controller.contentContainer.frame, terminal)
+            XCTAssertFalse(divider.isHidden)
+            let point = NSPoint(x: bar.frame.midX, y: bar.frame.midY)
+            XCTAssertTrue(CompactTabBarView.enclosing(root.hitTest(point)) === bar)
+            controller.mouseExited(with: event)
+            controller.mouseEntered(with: event)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.35))
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(bar.frame.width, 248)
+            divider.mouseDown(with: try mouse(.leftMouseDown, end, clicks: 2))
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(bar.frame.width, 168)
+            XCTAssertEqual(TabSidebarDivider.savedWidth, 168)
+            controller.mouseExited(with: event)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.60))
+            root.layoutSubtreeIfNeeded()
+            XCTAssertEqual(bar.frame.width, 76)
+            XCTAssertEqual(controller.contentContainer.frame, terminal)
+        }
+    }
+}

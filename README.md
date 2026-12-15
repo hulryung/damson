@@ -71,7 +71,7 @@ Damson is in active beta. The developer uses it as their daily-driver terminal a
 
 ## Tab placement
 
-In **Settings → Window**, choose **Compact** and set **Tab Bar Position** to **Top** (beside the traffic lights), **Bottom**, **Left**, or **Right**. The change applies to open Compact windows. Sidebars list tabs from top to bottom. Scroll to reach more tabs when the list is taller than the window.
+In **Settings → Window**, choose **Compact** and set **Tab Bar Position** to **Top** (beside the traffic lights), **Bottom**, **Left**, or **Right**. The change applies to open Compact windows. Sidebars list tabs from top to bottom. Drag the inner edge to resize a sidebar or double-click it to restore the default width. The version stays at the bottom as you scroll through the tabs. Enable **Auto-hide Tab Sidebar** to keep just the start of each title visible. Hover to expand over the terminal without resizing its grid.
 
 **Tab Transition** controls clicks and keyboard switches. Slide follows the tab order, Crossfade adds a short push along the same axis, and None switches instantly. Horizontal trackpad swipes follow your fingers in every layout.
 

@@ -149,19 +149,14 @@ final class CompactTabBarView: NSView {
         newTabButton.target = self
         newTabButton.action = #selector(newTabClicked)
         addSubview(newTabButton)
-
-        // Right-side badge — git hash (orange) for dev builds, release version (muted color) for release builds.
-        if let badge = BuildInfo.badgeText {
-            let l = NSTextField(labelWithString: badge)
-            l.font = NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)
-            l.textColor = BuildInfo.isDevBuild ? .systemOrange : .tertiaryLabelColor
-            l.alignment = .right
-            addSubview(l)
-            devLabel = l
-        }
     }
 
-    private var devLabel: NSTextField?
+    var badgeReservation: CGFloat = 0
+    var isRenaming: Bool {
+        guard let editor = window?.firstResponder as? NSTextView, editor.isFieldEditor,
+              let field = editor.delegate as? NSTextField else { return false }
+        return field.isDescendant(of: self)
+    }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -612,15 +607,7 @@ final class CompactTabBarView: NSView {
             return
         }
         let btnSize: CGFloat = 24
-        // dev label — at the far right. newTabButton sits to its left.
-        var rightEdge = bounds.width - trailingReservation
-        if let dev = devLabel {
-            dev.sizeToFit()
-            let w = dev.frame.width
-            dev.frame = NSRect(x: rightEdge - w, y: (bounds.height - dev.frame.height) / 2,
-                               width: w, height: dev.frame.height)
-            rightEdge -= w + 8
-        }
+        let rightEdge = bounds.width - trailingReservation - badgeReservation
         newTabButton.frame = NSRect(
             x: max(leadingReservation, rightEdge - btnSize),
             y: (bounds.height - btnSize) / 2,
@@ -673,6 +660,7 @@ final class CompactTabBarView: NSView {
                 btn.frame = NSRect(x: x, y: tabY, width: 0, height: tabHeight)
                 continue
             }
+            btn.setNarrow(false)
             btn.frame = NSRect(x: x, y: tabY, width: perTab, height: tabHeight)
             x += perTab + tabSpacing
         }
@@ -713,16 +701,12 @@ final class CompactTabBarView: NSView {
                 distance += stride
             }
             restingOffsets.append(distance)
+            button.setNarrow(bounds.width < 110)
             button.frame = rowFrame()
             if !hiddenTabs.contains(i) { distance += stride }
         }
         let y = bounds.height - distance - 28
         newTabButton.frame = NSRect(x: 10, y: y, width: 24, height: 24)
-        if let dev = devLabel {
-            dev.sizeToFit()
-            let w = min(dev.frame.width, max(0, bounds.width - 48))
-            dev.frame = NSRect(x: bounds.width - w - 10, y: y + 4, width: w, height: 16)
-        }
         finishLayout()
     }
 
@@ -1061,6 +1045,15 @@ private final class TabButton: NSView, ImmediateTitlebarClick {
 
     private let titleLabel = NSTextField(labelWithString: "")
     private let closeButton = NSButton()
+    private var titleTrailing: NSLayoutConstraint!
+    private var narrow = false
+
+    func setNarrow(_ value: Bool) {
+        guard value != narrow else { return }
+        narrow = value
+        closeButton.isHidden = narrow || !hovered
+        titleTrailing.constant = narrow ? 14 : -4
+    }
     private var isSelected: Bool
 
     init(title: String, isSelected: Bool) {
@@ -1096,7 +1089,7 @@ private final class TabButton: NSView, ImmediateTitlebarClick {
         // log an Auto Layout conflict every launch. Dropping this one to 999 lets
         // it yield only at that impossible transient width; at any real tab width
         // it's fully satisfied, so the layout is unchanged.
-        let titleTrailing = titleLabel.trailingAnchor.constraint(
+        titleTrailing = titleLabel.trailingAnchor.constraint(
             lessThanOrEqualTo: closeButton.leadingAnchor, constant: -4)
         titleTrailing.priority = .init(999)
         NSLayoutConstraint.activate([
@@ -1177,7 +1170,7 @@ private final class TabButton: NSView, ImmediateTitlebarClick {
 
     override func mouseEntered(with event: NSEvent) {
         hovered = true
-        closeButton.isHidden = false
+        closeButton.isHidden = narrow
         if (layer?.borderWidth ?? 0) == 0 { updateBackground() }   // not in reorder chip mode
     }
 

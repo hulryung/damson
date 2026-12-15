@@ -158,6 +158,14 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
     private static let tabBarHeight: CGFloat = 38
     private var positionConstraints: [NSLayoutConstraint] = []
     private let titleStrip = NSView()
+    private let versionLabel: NSTextField
+    private let sidebarDivider = TabSidebarDivider()
+    private var preferredSidebarWidth = TabSidebarDivider.savedWidth
+    private lazy var sidebarWidth = tabBar.widthAnchor.constraint(equalToConstant: preferredSidebarWidth)
+    private static let collapsedWidth: CGFloat = 76
+    private var autoHideSidebar = false
+    private var sidebarExpanded = false
+    private var pendingCollapse: DispatchWorkItem?
     /// Frame observers on the traffic lights — see `observeTrafficLights`.
     private var trafficLightObservers: [NSObjectProtocol] = []
     /// Identities of the buttons those observers are bound to, so a titlebar rebuild
@@ -200,7 +208,9 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
     /// survival) — the default adopts nothing.
     init(restoring: RestorableWindow? = nil,
          firstTab: DamsonConfig? = nil,
+         badgeText: String? = BuildInfo.badgeText,
          adopt: (String) -> AdoptedSession? = { _ in nil }) {
+        versionLabel = NSTextField(labelWithString: badgeText ?? "")
         let window = CompactWindow(
             contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
@@ -310,22 +320,49 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         }
         contentView.addSubview(tabBar)
 
+        // A sibling of the clipped list keeps the version visible even when
+        // tabs, group bands and the selection highlight scroll past the edge.
+        versionLabel.translatesAutoresizingMaskIntoConstraints = false
+        versionLabel.font = .monospacedSystemFont(ofSize: 10, weight: .regular)
+        versionLabel.textColor = BuildInfo.isDevBuild ? .systemOrange : .tertiaryLabelColor
+        versionLabel.isHidden = versionLabel.stringValue.isEmpty
+        versionLabel.alignment = .right
+        versionLabel.lineBreakMode = .byTruncatingTail
+        versionLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        contentView.addSubview(versionLabel)
+        if !versionLabel.isHidden {
+            tabBar.badgeReservation = ceil(versionLabel.intrinsicContentSize.width) + 8
+        }
+
         // Container holding the session surfaces — fills the space beside the tab bar.
         contentContainer = NSView()
         contentContainer.translatesAutoresizingMaskIntoConstraints = false
         // Host for the tab-close animation overlay (snapshot layer) — made layer-backed up front.
         contentContainer.wantsLayer = true
-        contentView.addSubview(contentContainer)
+        contentView.addSubview(contentContainer, positioned: .below, relativeTo: tabBarBackground)
 
         // Keep live sliding terminal layers inside their viewport on every edge.
         contentContainer.layer?.masksToBounds = true
         titleStrip.translatesAutoresizingMaskIntoConstraints = false
         titleStrip.wantsLayer = true
         contentView.addSubview(titleStrip)
+        sidebarDivider.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(sidebarDivider)
+        // Stay below AppKit's windowSizeStayPut (500). A saved wide sidebar
+        // must yield when the user shrinks the window, then recover on growth.
+        sidebarWidth.priority = .init(490)
+        sidebarDivider.onResize = { [weak self] width in
+            guard let self else { return }
+            self.preferredSidebarWidth = width
+            self.sidebarWidth.constant = width
+            UserDefaults.standard.set(Double(width), forKey: TabSidebarDivider.widthKey)
+        }
+        tabBarBackground.addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseEnteredAndExited, .inVisibleRect, .activeInActiveApp],
+            owner: self, userInfo: nil))
         for background in [tabBarBackground!, tabBarSolid!] {
             NSLayoutConstraint.activate([
                 background.topAnchor.constraint(equalTo: tabBar.topAnchor),
-                background.bottomAnchor.constraint(equalTo: tabBar.bottomAnchor),
                 background.leftAnchor.constraint(equalTo: tabBar.leftAnchor),
                 background.rightAnchor.constraint(equalTo: tabBar.rightAnchor),
             ])
@@ -345,13 +382,61 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         tabBar.needsLayout = true
     }
 
+    override func mouseEntered(with event: NSEvent) {
+        guard autoHideSidebar else { return }
+        pendingCollapse?.cancel()
+        setSidebarExpanded(true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        guard autoHideSidebar else { return }
+        scheduleSidebarCollapse()
+    }
+
+    private func scheduleSidebarCollapse() {
+        pendingCollapse?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.autoHideSidebar, self.sidebarExpanded else { return }
+            // Keep the editor and drag target stable while the pointer is outside.
+            if NSEvent.pressedMouseButtons != 0 || self.tabBar.isRenaming {
+                self.scheduleSidebarCollapse()
+                return
+            }
+            self.setSidebarExpanded(false)
+        }
+        pendingCollapse = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24, execute: work)
+    }
+
+    private func setSidebarExpanded(_ expanded: Bool) {
+        guard sidebarExpanded != expanded else { return }
+        sidebarExpanded = expanded
+        sidebarDivider.isHidden = !expanded
+        let width = expanded ? preferredSidebarWidth : Self.collapsedWidth
+        if Motion.enabled {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = Motion.duration
+                context.timingFunction = Motion.timing
+                sidebarWidth.animator().constant = width
+            }
+        } else {
+            sidebarWidth.constant = width
+        }
+    }
+
     private func applyTabBarPosition(_ position: TabBarPosition) {
         guard let root = window?.contentView else { return }
         let reserveTitle = position != .top && window?.styleMask.contains(.fullScreen) != true
+        let autoHide = position.isVertical && UserDefaults.standard.bool(forKey: "damson.tabSidebarAutoHide")
         guard positionConstraints.isEmpty || position != tabBar.position || titleStrip.isHidden == reserveTitle
+            || autoHide != autoHideSidebar
         else { return }
         if !positionConstraints.isEmpty { tabTransitions.abortSwipeIfNeeded() }
         NSLayoutConstraint.deactivate(positionConstraints)
+        pendingCollapse?.cancel()
+        autoHideSidebar = autoHide
+        sidebarExpanded = false
+        sidebarWidth.constant = autoHide ? Self.collapsedWidth : preferredSidebarWidth
         tabBar.position = position
         titleStrip.isHidden = !reserveTitle
         let bar = tabBar!
@@ -363,20 +448,41 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
             titleStrip.heightAnchor.constraint(equalToConstant: reserveTitle ? Self.tabBarHeight : 0),
             body.topAnchor.constraint(equalTo: position == .top ? bar.bottomAnchor : titleStrip.bottomAnchor),
             body.bottomAnchor.constraint(equalTo: position == .bottom ? bar.topAnchor : root.bottomAnchor),
-            body.leftAnchor.constraint(equalTo: position == .left ? bar.rightAnchor : root.leftAnchor),
-            body.rightAnchor.constraint(equalTo: position == .right ? bar.leftAnchor : root.rightAnchor),
+            // In auto-hide mode, only the narrow strip takes terminal space.
+            // Hover changes the overlay width without resizing the PTY.
+            body.leftAnchor.constraint(equalTo: position == .left && !autoHide ? bar.rightAnchor : root.leftAnchor,
+                                       constant: autoHide && position == .left ? Self.collapsedWidth : 0),
+            body.rightAnchor.constraint(equalTo: position == .right && !autoHide ? bar.leftAnchor : root.rightAnchor,
+                                        constant: autoHide && position == .right ? -Self.collapsedWidth : 0),
         ]
-        if position.isVertical {
+        let vertical = position.isVertical
+        sidebarDivider.isHidden = !vertical || autoHide
+        let bottom = vertical ? root.bottomAnchor : bar.bottomAnchor
+        positionConstraints += [
+            tabBarBackground.bottomAnchor.constraint(equalTo: bottom),
+            tabBarSolid.bottomAnchor.constraint(equalTo: bottom),
+            versionLabel.rightAnchor.constraint(equalTo: bar.rightAnchor, constant: -12),
+            versionLabel.widthAnchor.constraint(lessThanOrEqualTo: bar.widthAnchor, constant: -20),
+        ]
+        if vertical {
+            sidebarDivider.isLeft = position == .left
             positionConstraints += [
+                versionLabel.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -10),
+                sidebarDivider.topAnchor.constraint(equalTo: bar.topAnchor),
+                sidebarDivider.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+                sidebarDivider.widthAnchor.constraint(equalToConstant: 7),
+                position == .left ? sidebarDivider.rightAnchor.constraint(equalTo: bar.rightAnchor)
+                    : sidebarDivider.leftAnchor.constraint(equalTo: bar.leftAnchor),
                 bar.topAnchor.constraint(equalTo: titleStrip.bottomAnchor),
-                bar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+                bar.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: versionLabel.isHidden ? 0 : -34),
                 position == .left ? bar.leftAnchor.constraint(equalTo: root.leftAnchor)
                     : bar.rightAnchor.constraint(equalTo: root.rightAnchor),
-                // A fixed width preserves the CLI's cell-delta window resizing.
-                bar.widthAnchor.constraint(equalToConstant: 168),
+                sidebarWidth,
+                bar.widthAnchor.constraint(lessThanOrEqualTo: root.widthAnchor, constant: -TabSidebarDivider.minimumBody),
             ]
         } else {
             positionConstraints += [
+                versionLabel.centerYAnchor.constraint(equalTo: bar.centerYAnchor),
                 bar.leftAnchor.constraint(equalTo: root.leftAnchor),
                 bar.rightAnchor.constraint(equalTo: root.rightAnchor),
                 position == .top ? bar.topAnchor.constraint(equalTo: root.topAnchor)

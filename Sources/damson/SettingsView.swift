@@ -11,6 +11,7 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.scrollbackLines") private var scrollbackLines: Int = 10_000
     @AppStorage("damson.restoreScrollback") private var restoreScrollback: Bool = false
     @AppStorage("damson.keepSessionsOnRestart") private var keepSessionsOnRestart: Bool = false
+    @AppStorage("damson.tabSidebarAutoHide") private var tabSidebarAutoHide: Bool = false
     @AppStorage("damson.tabBarPosition") private var tabBarPositionRaw: String = TabBarPosition.top.rawValue
     @AppStorage("damson.tabBarStyle") private var tabBarStyleRaw: String = TabBarStyle.compact.rawValue
     @AppStorage("damson.imeStyle") private var imeStyleRaw: String = IMECompositionStyle.none.rawValue
@@ -247,6 +248,12 @@ struct DamsonSettingsView: View {
                 .disabled(tabBarStyleRaw != TabBarStyle.compact.rawValue)
                 .onChange(of: tabBarPositionRaw) { _ in postChanged() }
                 caption("Compact windows only. Clicks and keyboard switches follow the tab order horizontally or vertically. Trackpad swipes follow your fingers horizontally.")
+                Toggle("Auto-hide Tab Sidebar", isOn: $tabSidebarAutoHide)
+                    .setting("damson.tabSidebarAutoHide")
+                    .disabled(tabBarStyleRaw != TabBarStyle.compact.rawValue ||
+                              TabBarPosition(rawValue: tabBarPositionRaw)?.isVertical != true)
+                    .onChange(of: tabSidebarAutoHide) { _ in postChanged() }
+                caption("Left and right tabs collapse to short titles. Hover to expand over the terminal. Drag the inner edge to resize or double-click to reset.")
                 Toggle("Transparent tab bar", isOn: $tabBarTransparent)
                     .setting("damson.tabBarTransparent")
                 caption("When off (default), the tab bar is a solid theme background color; when on, it's frosted-glass translucent.")
