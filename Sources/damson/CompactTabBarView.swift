@@ -36,7 +36,8 @@ final class CompactTabBarView: NSView {
     private var revealSelection = true
     private var lastHeight: CGFloat = 0
 
-    var onTabSelected: ((Int) -> Void)?
+    /// Target index and, for a wheel or swipe step, the direction across wraparound.
+    var onTabSelected: ((Int, Bool?) -> Void)?
     var onTabClosed: ((Int) -> Void)?
     var onNewTab: (() -> Void)?
     /// Reorder result after a drag: move the tab from `from` to `to`.
@@ -223,7 +224,7 @@ final class CompactTabBarView: NSView {
         for (i, title) in titles.enumerated() {
             let btn = TabButton(title: title.isEmpty ? "Damson" : title,
                                 isSelected: i == selectedIndex)
-            btn.onClick = { [weak self] in self?.onTabSelected?(i) }
+            btn.onClick = { [weak self] in self?.onTabSelected?(i, nil) }
             btn.onClose = { [weak self] in self?.onTabClosed?(i) }
             btn.onRename = { [weak self] title in self?.onTabRenamed?(i, title) }
             btn.isReorderActive = { [weak self] in self?.reorderModeActive ?? false }
@@ -1002,7 +1003,7 @@ extension CompactTabBarView {
     private func stepTab(towardNext next: Bool) {
         guard let idx = TabRow.neighbor(of: selectedIndex, count: tabButtons.count,
                                         hidden: hiddenTabs, next: next) else { return }
-        onTabSelected?(idx)
+        onTabSelected?(idx, next)
     }
 }
 

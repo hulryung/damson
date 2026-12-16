@@ -11,11 +11,4 @@ enum TabBarPosition: String, CaseIterable {
 
     // Logical order runs left to right or top to bottom. AppKit's y axis points up.
     func coordinate(_ point: NSPoint) -> CGFloat { isVertical ? -point.y : point.x }
-
-    var translationKey: String { isVertical ? "transform.translation.y" : "transform.translation.x" }
-
-    func entryDistance(in size: CGSize, style: TabTransitionStyle) -> CGFloat {
-        let distance = style == .slide ? (isVertical ? size.height : size.width) : 24
-        return isVertical ? -distance : distance
-    }
 }

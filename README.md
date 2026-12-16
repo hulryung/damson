@@ -73,7 +73,7 @@ Damson is in active beta. The developer uses it as their daily-driver terminal a
 
 In **Settings → Window**, choose **Compact** and set **Tab Bar Position** to **Top** (beside the traffic lights), **Bottom**, **Left**, or **Right**. The change applies to open Compact windows. Sidebars list tabs from top to bottom. Drag the inner edge to resize a sidebar or double-click it to restore the default width. The version stays at the bottom as you scroll through the tabs. Enable **Auto-hide Tab Sidebar** to keep just the start of each title visible. Hover to expand over the terminal without resizing its grid.
 
-**Tab Transition** controls clicks and keyboard switches. Slide follows the tab order, Crossfade adds a short push along the same axis, and None switches instantly. Horizontal trackpad swipes follow your fingers in every layout.
+**Tab Transition** controls clicks and keyboard switches. With **Slide**, the next tab enters from the right (⌘→ or swipe left) and the previous tab enters from the left (⌘← or swipe right), even with a sidebar. **Crossfade** adds a short horizontal push, and **None** switches instantly. On the terminal, horizontal swipes follow your fingers in every layout.
 
 ## Running AI agents in Damson
 

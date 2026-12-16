@@ -1434,7 +1434,9 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
 
     // State for the 2-finger horizontal swipe → tab switch gesture (decided once per gesture).
     private var swipeDecided = false
-    private var swipeHorizontal = false
+    // A chained flick can commit the previous slide and detach this surface in
+    // tabSwipeUpdate. Keep routing the rest of this gesture to the same window.
+    private weak var swipeHandler: TabSwipeHandler?
     private var swipeAccumX: CGFloat = 0
     private var swipeVelocity: CGFloat = 0   // smoothed recent dx/event for flick detection
     // A horizontal swipe's trailing momentum stream keeps arriving after lift-off. Its
@@ -1520,35 +1522,35 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
     /// event belongs to a horizontal swipe (and is consumed); false lets the
     /// caller fall through to vertical scrollback.
     private func handleTabSwipe(_ event: NSEvent) -> Bool {
-        guard let handler = window?.windowController as? TabSwipeHandler else { return false }
+        let host = window?.windowController as? TabSwipeHandler
         switch event.phase {
         case .began:
             swipeDecided = false
-            swipeHorizontal = false
+            swipeHandler = nil
             swipeAccumX = 0
             swipeVelocity = 0
             swipeInMomentum = false
             // Touching the pad kills any momentum stream mid-flight (macOS never
             // resumes it), so a fresh gesture also closes the host's swallow window —
             // otherwise a leftover window would eat the tail of THIS gesture's scroll.
-            handler.tabSwipeMomentumEnded()
+            host?.tabSwipeMomentumEnded()
             return false   // .began carries ~0 delta; decide on the first .changed
         case .changed:
             if !swipeDecided {
                 let dx = abs(event.scrollingDeltaX), dy = abs(event.scrollingDeltaY)
                 guard dx > 0.1 || dy > 0.1 else { return false }   // no movement yet
                 swipeDecided = true
-                swipeHorizontal = dx > dy
+                swipeHandler = dx > dy ? host : nil
             }
-            guard swipeHorizontal else { return false }
+            guard let handler = swipeHandler else { return false }
             swipeAccumX += event.scrollingDeltaX
             // Exponentially-smoothed recent speed → distinguishes a flick from a drag.
             swipeVelocity = swipeVelocity * 0.6 + event.scrollingDeltaX * 0.4
             handler.tabSwipeUpdate(translation: swipeAccumX)   // live: host drags neighbor in
             return true
         case .ended, .cancelled:
-            defer { swipeDecided = false; swipeHorizontal = false; swipeAccumX = 0; swipeVelocity = 0 }
-            guard swipeHorizontal else { swipeInMomentum = false; return false }
+            defer { swipeDecided = false; swipeHandler = nil; swipeAccumX = 0; swipeVelocity = 0 }
+            guard let handler = swipeHandler else { swipeInMomentum = false; return false }
             handler.tabSwipeEnd(translation: swipeAccumX, velocity: swipeVelocity)
             swipeInMomentum = true   // swallow the trailing momentum (see default:) so it can't scroll
             return true
@@ -1561,7 +1563,7 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
             // the new tab's view, whose flag was never set. Without the host's window
             // the leftover momentum scrolls the freshly revealed tab — a visible nudge
             // right after the switch.
-            guard swipeInMomentum || handler.tabSwipeMomentumActive else { return false }
+            guard let handler = host, swipeInMomentum || handler.tabSwipeMomentumActive else { return false }
             if event.momentumPhase.contains(.ended) || event.momentumPhase.contains(.cancelled) {
                 swipeInMomentum = false
                 handler.tabSwipeMomentumEnded()

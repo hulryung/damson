@@ -302,9 +302,9 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         // Custom tab bar.
         tabBar = CompactTabBarView()
         tabBar.translatesAutoresizingMaskIntoConstraints = false
-        tabBar.onTabSelected = { [weak self] idx in
+        tabBar.onTabSelected = { [weak self] idx, towardNext in
             guard let self = self else { return }
-            self.selectTab(idx, transition: .switch(fromIndex: self.currentIndex, towardNext: nil))
+            self.selectTab(idx, transition: .switch(fromIndex: self.currentIndex, towardNext: towardNext))
         }
         tabBar.onTabClosed = { [weak self] idx in self?.closeTab(idx) }
         tabBar.onNewTab = { [weak self] in self?.addNewTab() }
@@ -1021,7 +1021,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         // completes costs nothing up front AND is pixel-faithful — the dim/border overlay
         // layers ride along live (the snapshot composited the Metal frame OVER the dim
         // scrim, so inactive panes flashed undimmed during the slide).
-        var switchOutgoing: (tree: PaneTreeView, fromIndex: Int, towardNext: Bool?)?
+        var switchOutgoing: (tree: PaneTreeView, towardNext: Bool)?
         var reentry = TabTransitionCoordinator.SwitchReentry()
         if case .switch(let fromIndex, let towardNext) = transition,
            Motion.enabled,
@@ -1030,12 +1030,12 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
             let outgoing = tabs[fromIndex].tree
             // Only animate if that tree is actually the one on screen right now.
             if outgoing.superview === contentContainer {
-                switchOutgoing = (outgoing, fromIndex, towardNext)
+                switchOutgoing = (outgoing, towardNext ?? (index > fromIndex))
                 // Capture current on-screen positions NOW, before the detach/reset below
                 // clears the incoming tree's in-flight animation — so a reversed switch
                 // continues from where the two trees currently are.
                 (reentry.incomingOffset, reentry.incomingOpacity) = tabTransitions.inFlightSwitch(tabs[index].tree)
-                (reentry.outgoingOffset, reentry.outgoingOpacity) = tabTransitions.inFlightSwitch(outgoing)
+                reentry.outgoingOpacity = tabTransitions.inFlightSwitch(outgoing).opacity
             }
         }
 
@@ -1091,14 +1091,11 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         tree.swipeTranslationX = 0
         CATransaction.commit()
 
-        // Park the incoming tree at the slide's entry offset BEFORE the repaint below, which
-        // presents Metal frames outside the CA transaction and so would otherwise put one
-        // fully-painted frame of this tab on screen at its final position — the single-frame
-        // flash of the destination tab seen just before the slide. See `parkIncomingForSwitch`.
+        // Pin both pages before repainting, since Metal can present before the
+        // Core Animation transaction containing the new slide reaches the screen.
         if let out = switchOutgoing, out.tree !== tree {
-            tabTransitions.parkIncomingForSwitch(incoming: tree, outgoing: out.tree,
-                                                 fromIndex: out.fromIndex, toIndex: index,
-                                                 towardNext: out.towardNext, reentry: reentry)
+            tabTransitions.parkTabSwitch(incoming: tree, outgoing: out.tree,
+                                         towardNext: out.towardNext, reentry: reentry)
         }
 
         // Every pane in the incoming tab must repaint its current grid — not just the
@@ -1119,9 +1116,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         // above). Otherwise this is the instant path (disabled / create / first show) —
         // identical to today.
         if let out = switchOutgoing, out.tree !== tree {
-            tabTransitions.animateTabSwitch(incoming: tree, outgoing: out.tree,
-                                            fromIndex: out.fromIndex, toIndex: index,
-                                            towardNext: out.towardNext, reentry: reentry)
+            tabTransitions.animateTabSwitch(incoming: tree, outgoing: out.tree)
         }
     }
 
@@ -1159,20 +1154,18 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
     /// has no drawable yet. A tree that has been attached since the gesture began is already
     /// painting when the commit lands, so there is no first frame to wait for.
     func attachSwipePreview(_ tree: PaneTreeView, offset: CGFloat) {
-        // Offset it BEFORE it enters the hierarchy. This is what makes the swipe structurally
-        // the same as ⌘←/⌘→: that path attaches the incoming tree and then slides it, and
-        // position 0 is harmless there because 0 is where the tab is going. For a swipe,
-        // position 0 is the neighbour covering the tab the user is still on — so the tree must
-        // never be composited there at all, not even for the frame before the offset lands.
-        // `swipeTranslationX` is carried by a filled animation on the layer, which exists
-        // independently of the hierarchy, so it can be set while detached.
+        // Pin the preview before attaching it, so it never covers the current
+        // tab at the center of the window, even for the first frame.
         tree.swipeTranslationX = offset
         tree.isSwipePreview = true
 
-        // Usually detached, but not always: a keyboard/click cross-slide keeps its OUTGOING
-        // tree in the container for the 0.42s animation, and a swipe started in that window
-        // can pick exactly that tab as its neighbor. Adopt it rather than re-adding it —
-        // re-adding means removeFromSuperview first, which costs it its drawable.
+        // Even a detached tree can still carry a superseded keyboard slide.
+        // Keep an attached outgoing tree in place so it retains its drawable.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        clearSwitchAnimations(tree.layer)
+        tree.layer?.opacity = 1
+        CATransaction.commit()
         if tree.superview !== contentContainer {
             contentContainer.addSubview(tree)
             NSLayoutConstraint.activate([
@@ -1188,13 +1181,6 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
             // capturing left focus stranded on the preview whenever there was nothing to
             // capture, and detaching that preview later then left the window with a dead
             // first responder — keyboard input silently stopped working.
-        } else {
-            // Whatever motion it was under belongs to the switch it is being pulled out of.
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            clearSwitchAnimations(tree.layer)
-            tree.layer?.opacity = 1
-            CATransaction.commit()
         }
         // Size the Metal drawables to the content area before asking for pixels, exactly as
         // the real attach in `selectTab` does.

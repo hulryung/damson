@@ -247,7 +247,7 @@ struct DamsonSettingsView: View {
                 .setting("damson.tabBarPosition")
                 .disabled(tabBarStyleRaw != TabBarStyle.compact.rawValue)
                 .onChange(of: tabBarPositionRaw) { _ in postChanged() }
-                caption("Compact windows only. Clicks and keyboard switches follow the tab order horizontally or vertically. Trackpad swipes follow your fingers horizontally.")
+                caption("Compact windows only. Slide and Crossfade move horizontally in every layout, just like trackpad swipes.")
                 Toggle("Auto-hide Tab Sidebar", isOn: $tabSidebarAutoHide)
                     .setting("damson.tabSidebarAutoHide")
                     .disabled(tabBarStyleRaw != TabBarStyle.compact.rawValue ||

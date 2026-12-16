@@ -35,9 +35,8 @@ final class TabTransitionCoordinator {
         self.host = host
     }
 
-    /// Bumped on every `animateTabSwitch`. A re-entrant switch (Cmd+arrow again mid-slide)
-    /// supersedes the previous one; the prior completion block checks this and bails so it
-    /// can't detach/reset a view the new switch is now using.
+    /// A new switch or swipe supersedes the previous transition.
+    /// Its completion must never detach a tree the new transition is using.
     private var tabSwitchGeneration = 0
 
     // Interactive 2-finger swipe (TabSwipeHandler). During a horizontal swipe the
@@ -124,9 +123,8 @@ final class TabTransitionCoordinator {
         })
     }
 
-    // Discrete switches follow the strip. Interactive horizontal swipes below
-    // stay locked to the finger, even when the selection moves down a sidebar.
-    private var position: TabBarPosition { host.tabBar.position }
+    // Only the selection highlight follows the tab strip. Both input paths move the page on x.
+    private static let translationKey = "transform.translation.x"
 
     /// Only a visible tree moving on this axis with this effect can continue
     /// a reversal. A detached layer can still present an old full-page slide
@@ -135,115 +133,62 @@ final class TabTransitionCoordinator {
         guard tree.superview === host.contentContainer, let layer = tree.layer,
               let group = (layer.animation(forKey: "switchIn") ?? layer.animation(forKey: "switchOut")) as? CAAnimationGroup,
               let movement = group.animations?.first as? CABasicAnimation,
-              movement.keyPath == position.translationKey,
+              movement.keyPath == Self.translationKey,
               (movement is CASpringAnimation) == (TabTransitionStyle.current == .slide),
               let presentation = layer.presentation() else { return (nil, nil) }
-        return (presentation.value(forKeyPath: position.translationKey) as? CGFloat, presentation.opacity)
+        return (presentation.transform.m41, presentation.opacity)
     }
 
     /// Re-entry state captured before `selectTab` mutates the trees, so a reversed
     /// mid-slide switch continues from the current on-screen positions.
     struct SwitchReentry {
         var incomingOffset: CGFloat?
-        var outgoingOffset: CGFloat?
         var incomingOpacity: Float?
         var outgoingOpacity: Float?
     }
 
-    /// Where the incoming tree starts its entry slide, in points along the tab axis. The single source
-    /// of truth for that offset: `parkIncomingForSwitch` puts the layer there and
-    /// `animateTabSwitch` animates away from it, and the two must not drift apart.
-    ///
-    /// The captured in-flight position is a valid continuation only when it lies on the side
-    /// the incoming tab enters from. The reentry exists for REVERSALS (⌘→ then ⌘← mid-slide),
-    /// where the tab currently exiting left comes back from the left — position and direction
-    /// agree. But a same-direction chain can re-target that same exiting tree — with two tabs,
-    /// ⌘→ ⌘→ wraps B→A while A is still sliding out LEFT — and continuing from there brings
-    /// the tab in from the wrong side: the key said "next" and the content arrives like
-    /// "previous". Wrong-side capture → discard it and enter from the proper edge.
-    private func incomingEntryOffset(fromIndex: Int, toIndex: Int, towardNext: Bool?,
-                                reentry: SwitchReentry, style: TabTransitionStyle) -> CGFloat {
-        let forward = towardNext ?? (toIndex > fromIndex)
-        let edge = position.entryDistance(in: host.contentContainer.bounds.size, style: style)
-        let start = forward ? edge : -edge
-        if let offset = reentry.incomingOffset, start * offset > 0 { return offset }
-        return start
-    }
+    /// Park both pages before Metal presents the incoming terminal. A model
+    /// transform can be reset by AppKit layout, so use the same offset pins
+    /// that hold the pages under the finger during a swipe.
+    func parkTabSwitch(incoming tree: PaneTreeView, outgoing: PaneTreeView,
+                       towardNext: Bool, reentry: SwitchReentry) {
+        guard let incomingLayer = tree.layer, let outgoingLayer = outgoing.layer else { return }
+        host.contentContainer.layoutSubtreeIfNeeded()
+        let style = TabTransitionStyle.current
+        let edge = style.entryOffset(width: host.contentContainer.bounds.width, towardNext: towardNext)
+        // Only a reversal can reuse the incoming page's current position.
+        // Repeating ⌘→ with two tabs brings the old page back from the right,
+        // even while it is still leaving on the left.
+        let start = reentry.incomingOffset.flatMap { $0 * edge > 0 ? $0 : nil } ?? edge
 
-    /// Move the incoming tree to its entry offset NOW, before the caller does anything that
-    /// makes it paint.
-    ///
-    /// `animateTabSwitch` runs at the END of `selectTab`, and it leaves the layer's MODEL
-    /// transform at identity — the entry offset lives only in the explicit animation, which
-    /// takes effect when the CA transaction commits at the end of the runloop turn. In
-    /// between, `selectTab` calls `repaintAllLeaves()`, and a terminal surface is a
-    /// CAMetalLayer: its `present` is not part of the CA transaction, it reaches the screen
-    /// as soon as the GPU is done, and `nextDrawable()` blocks the main thread meanwhile. So
-    /// the compositor got one frame of the incoming tab, fully painted, at its FINAL
-    /// full-window position — a single-frame flash of tab B before B slid in. Too brief to
-    /// catch in a screen recording, plainly visible to the eye.
-    ///
-    /// Parking the MODEL transform first means that frame is presented off-screen instead.
-    /// `animateTabSwitch` returns the model to identity as it adds the animation, in one
-    /// transaction, so nothing jumps.
-    ///
-    /// Guarded by the same condition `animateTabSwitch` guards on: if it would bail, park
-    /// nothing, or the tab would be left sitting off-screen with no animation to bring it back.
-    func parkIncomingForSwitch(incoming tree: PaneTreeView, outgoing: PaneTreeView,
-                               fromIndex: Int, toIndex: Int, towardNext: Bool?,
-                               reentry: SwitchReentry) {
-        guard let layer = tree.layer, outgoing.layer != nil else { return }
-        host.contentContainer.layoutSubtreeIfNeeded()   // entry offset reads the container size
-        let offset = incomingEntryOffset(fromIndex: fromIndex, toIndex: toIndex, towardNext: towardNext,
-                               reentry: reentry, style: TabTransitionStyle.current)
+        // Retire the old animation before either page paints. Both pages must
+        // stay one width apart, including the frame before the new slide starts.
+        tabSwitchGeneration += 1
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer.transform = position.isVertical ? CATransform3DMakeTranslation(0, offset, 0)
-                                             : CATransform3DMakeTranslation(offset, 0, 0)
+        clearSwitchAnimations(outgoingLayer)
+        tree.swipeTranslationX = start
+        outgoing.swipeTranslationX = start - edge
+        if style == .crossfade {
+            incomingLayer.opacity = reentry.incomingOpacity ?? 0
+            outgoingLayer.opacity = reentry.outgoingOpacity ?? 1
+        }
         CATransaction.commit()
-        // …and push it to the render server NOW. `commit()` alone would not: `selectTab` has
-        // already touched layers this turn, so this explicit transaction is nested inside the
-        // turn's implicit one and its commit only unwinds the stack — the layer tree reaches
-        // the compositor when that implicit transaction commits, at the END of the turn. The
-        // Metal presents we are racing happen BEFORE that, in `repaintAllLeaves()`, so without
-        // the flush the compositor would still pair the new frames with the old (identity)
-        // transform and the flash would survive the parking.
+        // A nested commit alone waits for the end of the runloop turn. Metal's
+        // present in repaintAllLeaves() can reach the screen before then.
         CATransaction.flush()
     }
 
-    func animateTabSwitch(incoming tree: PaneTreeView, outgoing: PaneTreeView,
-                          fromIndex: Int, toIndex: Int, towardNext: Bool?,
-                          reentry: SwitchReentry) {
+    func animateTabSwitch(incoming tree: PaneTreeView, outgoing: PaneTreeView) {
         guard let incomingLayer = tree.layer, let outgoingLayer = outgoing.layer else { return }
-        // Ensure constraints have produced the final frame before we read/animate it.
-        host.contentContainer.layoutSubtreeIfNeeded()
-
-        // Re-entrancy: pressing Cmd+arrow again mid-slide reuses one of these layers (the prior
-        // incoming becomes the new outgoing, or vice-versa). `reentry` holds where each layer
-        // was on screen when the caller (`selectTab`) started — captured before it detached/reset
-        // the incoming tree — so a reversed switch (Cmd+Left then Cmd+Right mid-slide) continues
-        // from that position and smoothly changes direction instead of snapping back to the
-        // off-screen start and restarting. Clear the stale animations so the new translations
-        // don't stack with them (which would break the "glued" invariant). Bump the generation
-        // so the previous switch's completion bails.
-        let outgoingReentryOffset = reentry.outgoingOffset
-        let incomingReentryOpacity = reentry.incomingOpacity
-        let outgoingReentryOpacity = reentry.outgoingOpacity
-        clearSwitchAnimations(incomingLayer)
-        clearSwitchAnimations(outgoingLayer)
-        tabSwitchGeneration += 1
         let generation = tabSwitchGeneration
-
-        // Explicit next/previous intent wins over index order on wraparound.
-        let forward = towardNext ?? (toIndex > fromIndex)
         let style = TabTransitionStyle.current
-        let edge = position.entryDistance(in: host.contentContainer.bounds.size, style: style)
-        let outgoingEnd = forward ? -edge : edge
-        // Where the incoming tree enters from — the same value `parkIncomingForSwitch`
-        // already moved it to, reentry gate included.
-        let incomingStart = incomingEntryOffset(fromIndex: fromIndex, toIndex: toIndex,
-                                           towardNext: towardNext, reentry: reentry,
-                                           style: style)
+        // Move the pair by the same amount until the incoming page reaches zero.
+        let incomingStart = tree.swipeTranslationX
+        let outgoingStart = outgoing.swipeTranslationX
+        let outgoingEnd = outgoingStart - incomingStart
+        let incomingOpacity = incomingLayer.opacity
+        let outgoingOpacity = outgoingLayer.opacity
 
         // Per-style fade + exit offset + duration. `slide` = full-width page swipe
         // (no fade), with a longer duration so the moving content is legible —
@@ -268,22 +213,14 @@ final class TabTransitionCoordinator {
             timing = Motion.timing
         }
 
-        // Hand the model back to identity. `parkIncomingForSwitch` left it at the entry
-        // offset so the pre-animation repaint presented off-screen; the explicit animation
-        // added below starts from that same offset, and it is added in this transaction, so
-        // the hand-back is never seen. Without it the layer would settle off-screen the
-        // moment the animation is removed.
+        // Replace the pins with explicit animations in the same transaction.
+        // The outgoing page stays at its final offset until completion detaches it.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        incomingLayer.transform = CATransform3DIdentity
-        CATransaction.commit()
-
-        // Models stay at their final values; the explicit animations drive the
-        // presentation. The outgoing's end state (off-screen/faded) is pinned by
-        // fillMode=.forwards until the completion detaches the view.
+        tree.swipeTranslationX = 0
+        outgoing.swipeTranslationX = 0
         incomingLayer.opacity = 1
-
-        CATransaction.begin()
+        outgoingLayer.opacity = 1
         CATransaction.setCompletionBlock { [weak self, weak tree, weak outgoing] in
             // Superseded by a newer switch? It now owns these views' cleanup — bail so we
             // don't detach/reset something the new switch is mid-animating.
@@ -308,11 +245,11 @@ final class TabTransitionCoordinator {
         }
 
         // Incoming: slide from off-screen (or its current position if reversing mid-slide) to 0.
-        let iSlide = tabSlideTranslation(key: position.translationKey, style: style, from: incomingStart, to: 0)
+        let iSlide = tabSlideTranslation(key: Self.translationKey, style: style, from: incomingStart, to: 0)
         var inAnims = [iSlide]
         if fade {
             let iFade = CABasicAnimation(keyPath: "opacity")
-            iFade.fromValue = incomingReentryOpacity.map(Double.init) ?? 0.0
+            iFade.fromValue = incomingOpacity
             iFade.toValue = 1.0
             inAnims.append(iFade)
         }
@@ -323,13 +260,13 @@ final class TabTransitionCoordinator {
         incomingLayer.add(iGroup, forKey: "switchIn")
 
         // Outgoing live layer: slide from 0 (or its current position if reversing mid-slide) →
-        // outgoingEnd. Same spring params as the incoming, so the two stay rigidly glued.
+        // the opposite edge. Same spring params as the incoming, so the two stay rigidly glued.
         // fillMode=.forwards pins the end state until completion detaches it.
-        let oSlide = tabSlideTranslation(key: position.translationKey, style: style, from: outgoingReentryOffset ?? 0, to: outgoingEnd)
+        let oSlide = tabSlideTranslation(key: Self.translationKey, style: style, from: outgoingStart, to: outgoingEnd)
         var outAnims = [oSlide]
         if fade {
             let oFade = CABasicAnimation(keyPath: "opacity")
-            oFade.fromValue = outgoingReentryOpacity.map(Double.init) ?? 1.0
+            oFade.fromValue = outgoingOpacity
             oFade.toValue = 0.0
             outAnims.append(oFade)
         }
@@ -386,7 +323,7 @@ final class TabTransitionCoordinator {
             _ = aimSwipe(goPrev: dx > 0, width: width)
         }
 
-        let neighborStart = swipeFromRight ? width : -width
+        let neighborStart = TabTransitionStyle.slide.entryOffset(width: width, towardNext: swipeFromRight)
         setSwipeTranslation(host.tabs[host.currentIndex].tree, dx)
         setSwipeTranslation(swipeNeighborTree, neighborStart + dx)
 
@@ -409,7 +346,7 @@ final class TabTransitionCoordinator {
         // it earlier through momentumEnded().
         momentumSwallowDeadline = CACurrentMediaTime() + 2.0
         let width = host.contentContainer.bounds.width
-        let neighborStart = swipeFromRight ? width : -width
+        let neighborStart = TabTransitionStyle.slide.entryOffset(width: width, towardNext: swipeFromRight)
         // Commit on distance OR a fast flick. swipeFromRight (next) commits on a
         // negative drag/flick; prev on positive. The flick check makes a quick
         // short swipe switch immediately instead of needing to drag 1/8 of the width.
@@ -477,9 +414,20 @@ final class TabTransitionCoordinator {
         guard neighborIndex != host.currentIndex else { return false }
         swipeFromRight = !goPrev            // next tab enters from the right
         swipeNeighborIndex = neighborIndex
-        let offset = swipeFromRight ? width : -width
+        let offset = TabTransitionStyle.slide.entryOffset(width: width, towardNext: swipeFromRight)
 
         let neighborTree = host.tabs[neighborIndex].tree
+        if !swipeActive {
+            // A swipe can reuse the outgoing tab of a still-running keyboard slide.
+            // Retire that completion before taking over its layers. If we swiped
+            // onward instead, remove the old tab so only two pages are visible.
+            tabSwitchGeneration += 1
+            let current = host.tabs[host.currentIndex].tree
+            for case let tree as PaneTreeView in host.contentContainer.subviews where tree !== neighborTree {
+                clearSwitchAnimations(tree.layer)
+                if tree !== current { tree.removeFromSuperview() }
+            }
+        }
         if neighborTree === swipeNeighborTree {
             neighborTree.swipeTranslationX = offset
             return true
@@ -493,17 +441,15 @@ final class TabTransitionCoordinator {
         return true
     }
 
-    /// Settle the swipe to its target with the SHARED tab-slide motion (same
-    /// duration + curve as the keyboard/click cross-slide), so both decelerate
-    /// identically. Explicit CABasicAnimations on the current tree layer and the
-    /// neighbor preview; `done` runs on the transaction completion (guarded by
-    /// `swipeAnimating` so an abort that already cleaned up wins).
+    /// A second flick can already be settling when the first completion runs.
+    /// Only the current gesture may commit its preview.
     private func startSwipeSettle(from dx: CGFloat, to targetDx: CGFloat,
                                   neighborStart: CGFloat, done: @escaping () -> Void) {
         let current = host.tabs[host.currentIndex].tree
+        let generation = tabSwitchGeneration
         CATransaction.begin()
         CATransaction.setCompletionBlock { [weak self] in
-            guard let self, self.swipeAnimating else { return }
+            guard let self, self.swipeAnimating, self.tabSwitchGeneration == generation else { return }
             done()
         }
         slideSwipeTree(current, from: dx, to: targetDx)
@@ -521,7 +467,7 @@ final class TabTransitionCoordinator {
         // slide while it runs and the pin takes over the moment it is removed. Reversing
         // these two lines would freeze the tree at its destination with no animation.
         tree.swipeTranslationX = to
-        let a = CABasicAnimation(keyPath: "transform.translation.x")
+        let a = CABasicAnimation(keyPath: Self.translationKey)
         a.fromValue = from
         a.toValue = to
         a.duration = CompactWindowController.tabSlideDuration
@@ -611,7 +557,7 @@ final class TabTransitionCoordinator {
 
     /// Offset a tree horizontally for the gesture. Goes through `swipeTranslationX` rather than
     /// the backing layer, so the tree re-asserts it after any layout pass — writing the layer
-    /// directly is exactly what `animateTabSwitch` warns about above.
+    /// directly can lose the offset during layout.
     private func setSwipeTranslation(_ tree: PaneTreeView?, _ x: CGFloat) {
         tree?.swipeTranslationX = x
     }

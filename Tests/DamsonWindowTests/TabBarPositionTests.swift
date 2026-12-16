@@ -3,16 +3,6 @@ import XCTest
 @testable import damson
 
 final class TabBarPositionTests: XCTestCase {
-    func testForwardSwitchFollowsTabOrder() {
-        let size = CGSize(width: 700, height: 430)
-        for position in TabBarPosition.allCases {
-            let side = position == .left || position == .right
-            XCTAssertEqual(position.entryDistance(in: size, style: .slide), side ? -430 : 700)
-            XCTAssertEqual(position.entryDistance(in: size, style: .crossfade), side ? -24 : 24)
-            XCTAssertEqual(position.translationKey, side ? "transform.translation.y" : "transform.translation.x")
-        }
-    }
-
     @MainActor
     func testMovingStripKeepsButtonsAndOrdersThemAlongEdge() {
         _ = NSApplication.shared
@@ -92,14 +82,6 @@ extension TabBarPositionTests {
             case .right: XCTAssertEqual(strip.minX, body.maxX)
             }
             controller.selectNextTab(nil)
-            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                let layer = controller.tabs[0].tree.layer
-                let group = try XCTUnwrap(layer?.animation(forKey: "switchIn") as? CAAnimationGroup)
-                let slide = try XCTUnwrap(group.animations?.first as? CASpringAnimation)
-                XCTAssertEqual(slide.keyPath, position.translationKey)
-                let start = try XCTUnwrap(slide.fromValue as? NSNumber)
-                XCTAssertEqual(start.doubleValue.sign, position.isVertical ? .minus : .plus)
-            }
             controller.selectPreviousTab(nil)
             XCTAssertEqual(controller.currentIndex, 1)
 
@@ -115,8 +97,8 @@ extension TabBarPositionTests {
                 let layer = controller.tabs[1].tree.layer
                 let group = try XCTUnwrap(layer?.animation(forKey: "switchIn") as? CAAnimationGroup)
                 let push = try XCTUnwrap(group.animations?.first as? CABasicAnimation)
-                XCTAssertEqual(push.keyPath, position.translationKey)
-                XCTAssertEqual(push.fromValue as? NSNumber, position.isVertical ? 24 : -24)
+                XCTAssertEqual(push.keyPath, "transform.translation.x")
+                XCTAssertEqual(push.fromValue as? NSNumber, -24)
                 XCTAssertEqual((group.animations?.last as? CABasicAnimation)?.keyPath, "opacity")
             }
             XCTAssertEqual(controller.currentIndex, 1)

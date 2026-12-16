@@ -13,6 +13,15 @@ enum TabTransitionStyle: String, CaseIterable {
     /// Instant switch with no animation.
     case none
 
+    /// Content always travels horizontally, even when the tab list is a sidebar.
+    func entryOffset(width: CGFloat, towardNext: Bool) -> CGFloat {
+        switch self {
+        case .slide: return towardNext ? width : -width
+        case .crossfade: return towardNext ? 24 : -24
+        case .none: return 0
+        }
+    }
+
     var displayName: String {
         switch self {
         case .slide: return "Slide (page swipe)"

@@ -1359,10 +1359,10 @@ final class PaneTreeView: NSView {
     }
 
     /// Horizontal offset this tree is DISPLAYED at, independent of its layout frame. The
-    /// interactive swipe slides both the current tab and its incoming preview through here.
+    /// keyboard slide parks both pages here before repainting. An interactive swipe
+    /// keeps updating the same offsets as the user drags.
     ///
-    /// It is held by a filled, never-removed animation rather than by the model transform,
-    /// for the reason `animateTabSwitch` already documents: AppKit owns a layer-backed view's
+    /// A filled animation holds the offset because AppKit owns a layer-backed view's
     /// geometry and rebuilds the backing layer on layout, discarding whatever was written to
     /// `layer.transform` directly. The current tab got away with a direct write only because
     /// nothing laid it out mid-gesture. Attaching a live preview activates constraints, which
