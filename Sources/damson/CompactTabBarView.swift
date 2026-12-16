@@ -382,22 +382,6 @@ final class CompactTabBarView: NSView {
         return event
     }
 
-    // MARK: - Titlebar double-click
-
-    /// Double-clicking an empty (non-tab) area (beside the traffic lights / between tabs /
-    /// the right margin) zooms the window. Since this view covers the titlebar area of a
-    /// `.fullSizeContentView` window, the system's default double-click doesn't reach it, so
-    /// we handle it directly. It always zooms, regardless of the system preference ("Double-click
-    /// a window's title bar to…").
-    /// Tab buttons / close / + buttons are separate subviews, so hitTest routes to them and they never reach here.
-    override func mouseDown(with event: NSEvent) {
-        if position == .top, event.clickCount == 2, !reorderModeActive {
-            window?.performZoom(nil)
-            return
-        }
-        super.mouseDown(with: event)
-    }
-
     /// Where tab `i` rests when nothing is being dragged. Recorded during layout rather
     /// than recomputed: with group headers on the row, and folded groups giving their width
     /// back, positions are no longer `i * (perTab + spacing)` and a formula would drift from

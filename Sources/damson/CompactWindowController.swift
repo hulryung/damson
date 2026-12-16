@@ -13,28 +13,50 @@ import DamsonTerminal
 /// feel laggy (~0.5s before anything happened — measured). When a left-mouse
 /// event hits a tab (an `ImmediateTitlebarClick` view) we forward it straight to
 /// that view and return, skipping the theme-frame delay. The whole down→drag→up
-/// sequence routes to the same target. Everything else (empty bar area, the +
-/// button, terminal content) goes through `super`, so window drag-to-move and
-/// double-click-to-zoom on the empty titlebar are unchanged.
+/// sequence routes to the same target. Empty titlebar double-clicks zoom here
+/// before the theme frame can swallow them. Single clicks and window drags
+/// stay with AppKit.
 final class CompactWindow: NSWindow {
     private weak var clickTarget: NSView?
     private weak var middleTarget: NSView?
+    private var handlingZoomClick = false
+    weak var titlebarBackground: NSView?
+
+    func isEmptyTitlebar(at point: NSPoint) -> Bool {
+        // Start at the window frame. A content-only hit test sees the strip
+        // underneath the native close, minimize and zoom buttons.
+        guard let titlebarBackground else { return false }
+        return contentView?.superview?.hitTest(point) === titlebarBackground
+    }
 
     override func sendEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDown:
+            clickTarget = nil
+            handlingZoomClick = event.clickCount == 2 && !styleMask.contains(.fullScreen)
+                && !event.modifierFlags.contains([.command, .shift]) && isEmptyTitlebar(at: event.locationInWindow)
+            if handlingZoomClick {
+                performZoom(nil)
+                return
+            }
             if let target = contentView?.hitTest(event.locationInWindow) as? ImmediateTitlebarClick {
                 clickTarget = target
                 target.mouseDown(with: event)
                 return
             }
-            clickTarget = nil
         case .leftMouseDragged:
+            if handlingZoomClick { return }
             if let target = clickTarget {
                 target.mouseDragged(with: event)
                 return
             }
         case .leftMouseUp:
+            // AppKit didn't receive the corresponding down. Sending it this up
+            // would end a window move that never began.
+            if handlingZoomClick {
+                handlingZoomClick = false
+                return
+            }
             if let target = clickTarget {
                 clickTarget = nil
                 target.mouseUp(with: event)
@@ -440,6 +462,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         tabBar.position = position
         titleStrip.isHidden = !reserveTitle
         let bar = tabBar!
+        (window as? CompactWindow)?.titlebarBackground = position == .top ? bar : titleStrip
         let body = contentContainer!
         positionConstraints = [
             titleStrip.topAnchor.constraint(equalTo: root.topAnchor),
