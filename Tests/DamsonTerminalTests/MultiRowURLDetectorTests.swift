@@ -9,9 +9,10 @@ final class MultiRowURLDetectorTests: XCTestCase {
     /// Build rows from strings; pad to `cols`. `wrappedRows` marks soft-wrap flags.
     private func probe(
         rows: [String], wrappedRows: Set<Int> = [], cols: Int = 40,
+        resolveFile: (String) -> URL? = { _ in nil },
         at: (row: Int, col: Int)
     ) -> MultiRowURLDetector.Match? {
-        MultiRowURLDetector.match(at: at.row, col: at.col, totalCols: cols) { r in
+        MultiRowURLDetector.match(at: at.row, col: at.col, totalCols: cols, resolveFile: resolveFile) { r in
             guard r >= 0, r < rows.count else { return nil }
             var text = Array(rows[r])
             if text.count < cols { text += Array(repeating: " ", count: cols - text.count) }
@@ -336,6 +337,96 @@ extension MultiRowURLDetectorTests {
         let url = "https://example.com/docs/"
         for next in ["  - next", "  and then read", "  https://example.org/other", "  /tmp/log.txt"] {
             XCTAssertEqual(probe(rows: [url, next], cols: 60, at: (0, 5))?.url.absoluteString, url)
+        }
+    }
+
+    func testFilenameWrappedBeforeMarginResolvesEveryCellOfBothRows() throws {
+        let label = "• Download ZIP ("
+        let head = "output/delivery/BOARD-REV-"
+        let tail = "16S_RELEASE_20261218.zip"
+        let rows = [label + head, "  " + tail + ")"]
+        let ranges = [label.count..<rows[0].count, 2..<(2 + tail.count)]
+        let file = URL(fileURLWithPath: "/tmp/" + head + tail)
+        for (row, range) in ranges.enumerated() {
+            for col in (range.lowerBound - 1)...range.upperBound {
+                let hit = probe(rows: rows, cols: 88, resolveFile: { $0 == head + tail ? file : nil },
+                                at: (row, col))
+                guard range.contains(col) else {
+                    XCTAssertNil(hit, "row \(row), col \(col)")
+                    continue
+                }
+                let match = try XCTUnwrap(hit, "row \(row), col \(col)")
+                XCTAssertEqual(match.url, file)
+                XCTAssertEqual(match.segments.map(\.row), [0, 1])
+                XCTAssertEqual(match.segments.map(\.cols), ranges)
+            }
+        }
+    }
+
+    func testIndentedFilenameTailBeforeMarginPreservesEditorLocation() {
+        let rows = ["  src/generated/Build_", "    info.swift:12:3"]
+        let file = URL(fileURLWithPath: "/tmp/Build_info.swift")
+        for cell in [(0, 8), (1, 4)] {
+            let hit = probe(rows: rows, cols: 80, resolveFile: {
+                $0 == "src/generated/Build_info.swift" ? file : nil
+            }, at: cell)
+            XCTAssertEqual(hit?.url, file)
+            XCTAssertEqual(hit?.line, 12)
+            XCTAssertEqual(hit?.column, 3)
+        }
+    }
+
+    func testEarlyWrapInsideParenthesizedDownloadURL() {
+        let rows = ["Download (https://example.com/build-", "  2026.zip)"]
+        for cell in [(0, 20), (1, 4)] {
+            let hit = probe(rows: rows, cols: 88, at: cell)
+            XCTAssertEqual(hit?.url.absoluteString, "https://example.com/build-2026.zip")
+        }
+    }
+
+    func testEarlyWrapInsideFileExtension() {
+        let file = URL(fileURLWithPath: "/tmp/report-final.zip")
+        for cell in [(0, 2), (1, 3)] {
+            let hit = probe(rows: ["(report-final.z", "  ip)"], cols: 88,
+                            resolveFile: { $0 == file.lastPathComponent ? file : nil }, at: cell)
+            XCTAssertEqual(hit?.url, file)
+        }
+    }
+
+    func testParenthesizedLocalPathSplitBeforeSlashMustResolveOnDisk() {
+        let rows = ["Archive (output", "  /delivery/archive.zip)"]
+        let path = "output/delivery/archive.zip"
+        let file = URL(fileURLWithPath: "/tmp/" + path)
+        for cell in [(0, 10), (1, 4)] {
+            let hit = probe(rows: rows, cols: 88, resolveFile: { $0 == path ? file : nil }, at: cell)
+            XCTAssertEqual(hit?.url, file)
+            XCTAssertNil(probe(rows: rows, cols: 88, at: cell))
+        }
+        let separate = URL(fileURLWithPath: "/delivery/archive.zip")
+        let hit = probe(rows: rows, cols: 88, resolveFile: { $0 == separate.path ? separate : nil }, at: (1, 4))
+        XCTAssertEqual(hit?.url, separate)
+        XCTAssertEqual(hit?.segments.map(\.row), [1])
+    }
+
+    func testEarlyHyphenDoesNotAbsorbProseOrAnotherLink() {
+        let url = "https://example.com/build-"
+        for next in ["  - item", "  --help)", "  more details", "  other.zip", "  /tmp/b.zip)", "  ./b.zip)",
+                     "  ../b.zip)", "  ~/b.zip)", "  https://example.org/b.zip)"] {
+            let hit = probe(rows: ["Download (" + url, next], cols: 88, at: (0, 20))
+            XCTAssertEqual(hit?.url.absoluteString, url, next)
+            XCTAssertEqual(hit?.segments.count, 1, next)
+        }
+    }
+
+    func testEarlyWrapCannotChangeHostOrAppendToStandaloneURL() {
+        for (head, next, expected) in [
+            ("(https://example.com", "  other.zip)", "https://example.com"),
+            ("(https://example.com/docs", "  next)", "https://example.com/docs"),
+            ("example.com/build-", "  other.zip", "https://example.com/build-")
+        ] {
+            let hit = probe(rows: [head, next], cols: 88, at: (0, 5))
+            XCTAssertEqual(hit?.url.absoluteString, expected)
+            XCTAssertEqual(hit?.segments.count, 1)
         }
     }
 }

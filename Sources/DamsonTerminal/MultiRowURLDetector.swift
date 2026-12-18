@@ -12,8 +12,9 @@ import Foundation
 /// 2. **TUI hard wrap**: a full-screen app (Claude Code etc.) printed a long URL across
 ///    several rows itself, usually indenting the continuation rows. There is no wrap
 ///    flag — the rows are separate logical lines — so joining is heuristic: the upper
-///    row's trailing blanks and the lower row's leading indent are dropped. Some TUIs wrap at a slash
-///    before reaching the margin. Accept those breaks with evidence of a path continuation.
+///    row's trailing blanks and the lower row's leading indent are dropped. Some TUIs
+///    wrap at a slash or inside a filename well before the margin. Accept those breaks
+///    with evidence of a path continuation.
 ///    Otherwise require the upper row to end within 3 cells of the right edge and one of:
 ///      • the upper row's text ends in a "cut mid-URL" character (`/ - _ = & ? % + , .`), or
 ///      • the lower row's first token carries URL structure (`/ ? = & # % ~`), or
@@ -211,27 +212,26 @@ enum MultiRowURLDetector {
     private static func joins(upper: RowData, lower: RowData, totalCols: Int) -> Bool {
         if upper.wrapped { return true }   // soft wrap — lossless
         // Hard (TUI) wrap heuristics.
-        var hi = upper.chars.count
-        while hi > 0, upper.chars[hi - 1] == " " { hi -= 1 }
-        guard hi > 0 else { return false }
-        let lastChar = upper.chars[hi - 1]
-        let lastCol = upper.cols[hi - 1]
+        guard let last = upper.chars.lastIndex(where: { $0 != " " }) else { return false }
+        let lastChar = upper.chars[last]
+        let lastCol = upper.cols[last]
         let nearEdge = lastCol >= totalCols - 3
-        guard nearEdge || lastChar == "/" else { return false }
+        guard nearEdge || "/-_.".contains(lastChar) || upper.chars.contains("(") else { return false }
 
-        var lo = 0
-        while lo < lower.chars.count, lower.chars[lo] == " " { lo += 1 }
-        guard lo < lower.chars.count else { return false }
-        var token = ""
-        var t = lo
-        while t < lower.chars.count, lower.chars[t] != " " { token.append(lower.chars[t]); t += 1 }
-        guard !token.isEmpty, !token.contains("://") else { return false }
+        guard let lo = lower.chars.firstIndex(where: { $0 != " " }) else { return false }
+        let end = lower.chars[lo...].firstIndex(of: " ") ?? lower.chars.endIndex
+        let token = String(lower.chars[lo..<end])
+        guard !token.contains("://") else { return false }
+
+        if !nearEdge, lastChar != "/" {
+            return continuesFilename(upper.chars[...last], token: token, indented: lo > 0)
+        }
 
         if lastChar == "/" {
             // A list marker or a new absolute path starts a separate item.
             guard token != "-", token != "*", token != "•", !token.hasPrefix("/") else { return false }
             if !nearEdge {
-                guard hi > 1, upper.chars[hi - 2] != " ",
+                guard last > 0, upper.chars[last - 1] != " ",
                       let first = token.first, FilePathDetector.isPathChar(first) || "?#".contains(first)
                 else { return false }
                 // A component may have been moved intact to the next line.
@@ -239,17 +239,42 @@ enum MultiRowURLDetector {
                 // or insufficient space on the preceding row.
                 if token.contains(where: { "/?=#%&".contains($0) }) { return true }
                 if token.contains("."), !token.hasSuffix(".") { return true }
-                let isolated = lower.chars[t...].allSatisfy { $0 == " " }
+                let isolated = lower.chars[end...].allSatisfy { $0 == " " }
                 return isolated && (lo > 0 || token.count > totalCols - lastCol - 1)
             }
         }
-        if "/-_=&?%+,.".contains(lastChar) { return true }
-        if token.contains(where: { "/?=&#%~".contains($0) }) { return true }
+        if "/-_=&?%+,.".contains(lastChar) || token.contains(where: { "/?=&#%~".contains($0) }) { return true }
         // A short filename tail ("본.docx)") or a closing delimiter can
         // finish a parenthesized link even when only a few cells wrapped.
         if token.hasSuffix(")") && upper.chars.contains("(") { return true }
         if token.contains("."), !token.hasSuffix("."), upper.chars.contains("/") { return true }
-        if token.count >= 8 { return true }
-        return false
+        return token.count >= 8
+    }
+
+    /// A TUI may break `(output/board-2026.zip)` at the hyphen even in a wide
+    /// terminal. Only the token touching the break can supply the opening paren
+    /// or path separator. A slash elsewhere in the description isn't evidence.
+    private static func continuesFilename(_ upper: ArraySlice<Character>, token: String, indented: Bool) -> Bool {
+        guard let first = token.first, FilePathDetector.isPathChar(first), token != "-", !token.hasPrefix("--"),
+              !token.hasPrefix("//"), !token.hasPrefix("~/"), !token.hasPrefix("./"), !token.hasPrefix("../")
+        else { return false }
+
+        let boundary = upper.lastIndex { $0 == " " || $0 == "(" }
+        let head = upper[(boundary.map { $0 + 1 } ?? upper.startIndex)...]
+        guard let last = head.last, FilePathDetector.isPathChar(last) else { return false }
+        let paired = boundary.map { upper[$0] == "(" } == true && token.contains(")")
+        let cut = "-_.".contains(last)
+        let tail = token.prefix(while: FilePathDetector.isPathChar)
+        let hasExtension = tail.contains(".") && !tail.hasSuffix(".")
+        guard paired || (indented && cut && first != "/" && head.contains("/") && hasExtension) else { return false }
+
+        // An inferred web link (even without a scheme) has no filesystem check.
+        // Only extend its path inside matching parentheses, never its hostname.
+        if head.contains(":") || head.contains("."), let link = webLink(in: Array(head), at: 0) {
+            return paired && first != "/" && !link.url.path.isEmpty && (cut || hasExtension)
+        }
+        // A local path can also wrap just before a slash. file(in:) checks
+        // the combined name on disk and falls back to the individual rows.
+        return head.contains("/") || tail.contains("/") || head.contains(".") || hasExtension
     }
 }
