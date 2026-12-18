@@ -418,15 +418,19 @@ extension MultiRowURLDetectorTests {
         }
     }
 
-    func testEarlyWrapCannotChangeHostOrAppendToStandaloneURL() {
-        for (head, next, expected) in [
-            ("(https://example.com", "  other.zip)", "https://example.com"),
-            ("(https://example.com/docs", "  next)", "https://example.com/docs"),
-            ("example.com/build-", "  other.zip", "https://example.com/build-")
+    func testEarlyWrapCannotChangeHostOrAppendToStandaloneURL() throws {
+        for (head, next) in [
+            ("(https://example.com", "  other.zip)"),
+            ("(https://example.com/docs", "  next)"),
+            ("example.com/build-", "  other.zip")
         ] {
-            let hit = probe(rows: [head, next], cols: 88, at: (0, 5))
-            XCTAssertEqual(hit?.url.absoluteString, expected)
-            XCTAssertEqual(hit?.segments.count, 1)
+            // NSDataDetector infers http or https for bare domains depending on macOS.
+            // The second row must leave both the destination and its highlight unchanged.
+            let original = try XCTUnwrap(probe(rows: [head], cols: 88, at: (0, 5)))
+            let hit = try XCTUnwrap(probe(rows: [head, next], cols: 88, at: (0, 5)))
+            XCTAssertEqual(hit.url, original.url)
+            XCTAssertEqual(hit.segments.map(\.row), [0])
+            XCTAssertEqual(hit.segments.map(\.cols), original.segments.map(\.cols))
         }
     }
 }
