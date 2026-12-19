@@ -153,7 +153,7 @@ final class ClaudeSessionRegistryTests: XCTestCase {
         try write()
         let r = makeRegistry()
         r.refresh()
-        // A pane with no tty (a tmux-backed pane) reports nil, and must simply not match.
+        // A pane with no tty reports nil, and must simply not match.
         XCTAssertNil(r.session(forForegroundPID: nil))
     }
 }

@@ -75,7 +75,7 @@ no longer exists the report is dropped, so an agent that exits or crashes withou
 by a short-lived external command typed at the prompt expires when that command exits;
 send it from the agent's own process, its hooks, or a shell builtin (`printf` in a
 wrapper function belongs to the shell and lasts until `clear` or the shell exits).
-Panes without a tty to ask (tmux `-CC`) keep reports until `clear`. Remote sessions must arrange for
+Panes without a tty to ask keep reports until `clear`. Remote sessions must arrange for
 reports to reach the local terminal (for example tmux passthrough).
 
 ### Codex and Antigravity

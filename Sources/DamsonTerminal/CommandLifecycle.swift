@@ -87,7 +87,7 @@ public enum ReportedAgentState: String, CaseIterable {
 public struct AgentReport: Equatable {
     public let state: ReportedAgentState
     public let receivedAt: Date
-    /// nil when the backend has no tty to ask (tmux -CC panes, tests); such a report
+    /// nil when the backend has no tty to ask (tests); such a report
     /// lasts until `clear`, as before.
     public let ownerProcessGroup: pid_t?
 

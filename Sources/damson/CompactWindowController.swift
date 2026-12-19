@@ -643,31 +643,6 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
         activeSession?.currentDirectory ?? activeSession?.currentWorkingDirectory
     }
 
-    /// Add a tab backed by an externally-built session (e.g. a tmux `-CC` pane). Returns the
-    /// tree so the caller can later close exactly this tab via `closeTab(matching:)`.
-    @discardableResult
-    func addExternalTab(session: DamsonSession, customTitle: String? = nil) -> PaneTreeView {
-        let tree = PaneTreeView(rootSession: session)
-        addTab(tree: tree, transition: .create, customTitle: customTitle)
-        return tree
-    }
-
-    /// Adopt an already-built `PaneTreeView` as a new tab (e.g. a tmux window reconciled
-    /// into native splits). Unlike `addExternalTab(session:)`, the tree may already hold a
-    /// multi-pane split structure. Returns the tree for later `closeTab(matching:)`.
-    @discardableResult
-    func adoptExternalTree(_ tree: PaneTreeView, customTitle: String? = nil) -> PaneTreeView {
-        addTab(tree: tree, transition: .create, customTitle: customTitle)
-        return tree
-    }
-
-    /// Update the custom title of an externally-owned tab (e.g. a tmux `%window-renamed`).
-    func setExternalTabTitle(matching tree: PaneTreeView, title: String?) {
-        guard let idx = tabs.firstIndex(where: { $0.tree === tree }) else { return }
-        tabs[idx].customTitle = title
-        refreshTabBar()
-    }
-
     /// Pin a label on the tab holding `session`, or clear it with nil/empty. Returns false
     /// when the session is in no tab of this window, so the caller can keep looking.
     ///
@@ -946,7 +921,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
 
     /// Adopt a tab detached from another window, keeping its label and its group.
     func adoptTab(_ moved: (tree: PaneTreeView, title: String?, group: String?)) {
-        _ = adoptExternalTree(moved.tree, customTitle: moved.title)
+        addTab(tree: moved.tree, transition: .create, customTitle: moved.title)
         if let group = moved.group,
            let session = moved.tree.root.leaves().first?.session {
             joinGroup(containing: session, named: group)
@@ -977,12 +952,6 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
               let moved = detachTab(at: index) else { return false }
         destination.adoptTab(moved)
         return true
-    }
-
-    func closeTab(matching tree: PaneTreeView) {
-        if let idx = tabs.firstIndex(where: { $0.tree === tree }) {
-            closeTab(idx)
-        }
     }
 
     /// `PaneTreeHosting` — a cross-window pane drop landed in `tree`: select its tab and bring
@@ -1643,14 +1612,7 @@ final class CompactWindowController: NSWindowController, NSWindowDelegate, TabSw
 
     // MARK: - NSWindowDelegate
 
-    /// Invoked at the very start of `windowWillClose`, BEFORE the per-tab terminate sweep.
-    /// A tmux-backed host uses this to send `detach-client` first, so the kill-panes the
-    /// sweep would otherwise fire at live panes are suppressed (closing the window means
-    /// detach — leave the tmux session intact — never kill).
-    var onWindowWillClose: (() -> Void)?
-
     func windowWillClose(_ notification: Notification) {
-        onWindowWillClose?()
         for t in tabs { t.tree.terminateAllForClose() }   // honor panes dragged out to other windows
     }
 

@@ -57,18 +57,6 @@ final class PaneTreeView: NSView {
         root.terminateAll()
     }
 
-    /// When set, a user split request (Cmd+D / Cmd+Shift+D) is handed to this hook *instead*
-    /// of mutating the tree locally. Used by tmux-backed tabs so a split issues a tmux
-    /// `split-window` (tmux then drives the native split via `%layout-change`). Returning
-    /// true means "handled externally — don't split locally". The argument is the active
-    /// pane's session so the host can map it to a tmux pane id.
-    var onSplitRequest: ((SplitDirection, DamsonSession) -> Bool)?
-
-    /// When set, a user close-pane request (Cmd+W) is handed to this hook instead of closing
-    /// the leaf locally — tmux-backed tabs issue `kill-pane` and let `%layout-change` collapse
-    /// the split. Returning true means "handled externally". Argument is the active session.
-    var onCloseRequest: ((DamsonSession) -> Bool)?
-
     /// Pane lifecycle animation intent threaded through `rebuild`. `.none` is the
     /// instant/legacy path; `.split` animates the newly-created pane in from the
     /// divider edge; `.close` slides the closing pane's snapshot out to its outer edge.
@@ -140,10 +128,6 @@ final class PaneTreeView: NSView {
     /// user's default shell (see `AgentLaunch`); without it the behaviour is unchanged.
     func split(direction: SplitDirection, configOverride: DamsonConfig? = nil) {
         guard case .leaf(let activeSession, _) = activeLeaf.kind else { return }
-        // tmux-backed tab: let the host issue a tmux `split-window`; tmux drives the native
-        // split back via `%layout-change`. (A local split would mint a non-tmux pane in a
-        // tmux tab — see docs §8: a tab is all-tmux or all-local.)
-        if let hook = onSplitRequest, hook(direction, activeSession) { return }
         // A split always inherits the current pane's working directory (shell-integration
         // OSC 7 report → falling back to the cwd at spawn time), since opening a pane
         // alongside within the same project is the common case.
@@ -196,9 +180,6 @@ final class PaneTreeView: NSView {
     /// their sessions/scrollback), spawn fresh sessions for any extra panes the template
     /// needs, and terminate panes the template drops. New panes inherit the active pane's cwd.
     func applyLayout(_ template: PaneLayoutTemplate) {
-        // tmux-backed tabs own their layout (driven by `%layout-change`) — don't re-layout locally.
-        if onSplitRequest != nil { return }
-
         let needed = template.paneCount
         let existing = root.leafNodes()
         let activeSession: DamsonSession? = {
@@ -230,7 +211,7 @@ final class PaneTreeView: NSView {
         setRoot(newRoot, active: leaves[0])
     }
 
-    /// Replace the entire pane tree with a new root (a tmux `%layout-change` reconcile).
+    /// Replace the entire pane tree with a new root (applying a layout template).
     /// Reused leaf nodes keep their existing sessions/surfaces — and thus their grids and
     /// scrollback — so output is continuous across reconciles; the view hierarchy is rebuilt
     /// around the new split structure. The active pane follows `active` when it's still in
@@ -266,11 +247,8 @@ final class PaneTreeView: NSView {
     }
 
     /// User/driver-initiated close of a specific leaf — same path for Cmd+W (the active
-    /// leaf) and an id-addressed `close-pane`. tmux-backed tab: route to a tmux `kill-pane`;
-    /// `%layout-change` then collapses the split (or `%window-close` closes the tab). Falls
-    /// through to a local close if no hook is set (normal local tabs).
+    /// leaf) and an id-addressed `close-pane`.
     func requestClose(_ leaf: PaneNode) {
-        if case .leaf(let s, _) = leaf.kind, let hook = onCloseRequest, hook(s) { return }
         closeLeaf(leaf)
     }
 

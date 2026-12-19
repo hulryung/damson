@@ -99,7 +99,7 @@ final class CommandLifecycleTests: XCTestCase {
         let owned = AgentReport(state: .waiting, receivedAt: date, ownerProcessGroup: 42)
         XCTAssertTrue(owned.isCurrent { $0 == 42 })
         XCTAssertFalse(owned.isCurrent { _ in false })
-        // No tty to ask (tmux -CC, tests): lasts until `clear`, never guessed stale.
+        // No tty to ask (tests): lasts until `clear`, never guessed stale.
         let unowned = AgentReport(state: .waiting, receivedAt: date, ownerProcessGroup: nil)
         XCTAssertTrue(unowned.isCurrent { _ in false })
         XCTAssertFalse(AgentReport.processGroupExists(0))

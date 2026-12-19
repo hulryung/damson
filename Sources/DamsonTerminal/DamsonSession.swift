@@ -104,16 +104,14 @@ public final class DamsonSession: ObservableObject {
     public var onOutput: ((Data) -> Void)?
 
     /// Raw pre-parse PTY bytes, multi-subscriber. Fires with exactly the chunks `onOutput`
-    /// receives (and never while a `tmux -CC` takeover owns the stream), so an embedder can
+    /// receives, so an embedder can
     /// observe the byte stream without claiming — or clobbering — the single `onOutput`
     /// closure. Delivered synchronously on the PTY-drain thread (main), before the chunk is
     /// parsed; subscribers must not block.
     public let outputBytes = PassthroughSubject<Data, Never>()
 
-    // The pluggable byte source/sink. Defaults to a local forkpty (`PTYHost`); a tmux -CC
-    // pane injects a `TmuxPaneBackend` via the backend-factory init below — see
-    // docs/TMUX-INTEGRATION.md. Whether `spawn` actually forks (PTYHost) or is a no-op
-    // (tmux, already spawned) is the backend's concern.
+    // The pluggable byte source/sink. Defaults to a local forkpty (`PTYHost`); tests inject
+    // their own via the backend-factory init below.
     private let pty: SessionIOBackend
     private let parser = VTParser()
 
@@ -124,9 +122,8 @@ public final class DamsonSession: ObservableObject {
                   initialCols: 80, initialRows: 24)
     }
 
-    /// Backend-injection path: construct a session over an arbitrary `SessionIOBackend`
-    /// (e.g. a `TmuxPaneBackend` for a tmux `-CC` pane). `spawn` is still called with the
-    /// config's argv/env/cwd; a tmux backend treats it as a no-op.
+    /// Backend-injection path: construct a session over an arbitrary `SessionIOBackend`.
+    /// `spawn` is still called with the config's argv/env/cwd.
     public convenience init(config: DamsonConfig, restoredScrollback: [Line]? = nil,
                             backend: SessionIOBackend) {
         self.init(config: config, restoredScrollback: restoredScrollback, backend: backend,
@@ -201,12 +198,10 @@ public final class DamsonSession: ObservableObject {
     // MARK: - Restart survival (keeper handoff / adoption)
 
     /// Detach the local PTY from this session for handoff to the keeper — the child
-    /// keeps running, this session just stops owning it. nil when there is nothing
-    /// sensible to hand off: tmux-backed panes (tmux already persists them) and the
-    /// `tmux -CC` control client (adopting a control-mode byte stream into a fresh
-    /// session would splice a half-spoken protocol).
+    /// keeps running, this session just stops owning it. nil when the backend is not a
+    /// local PTY, so there is nothing to hand off.
     public func releasePTYForHandoff() -> PTYHost.PTYHandoff? {
-        guard !inTmuxControlMode, let host = pty as? PTYHost else { return nil }
+        guard let host = pty as? PTYHost else { return nil }
         return host.releaseOwnership()
     }
 
@@ -266,7 +261,7 @@ public final class DamsonSession: ObservableObject {
 
     /// The process group owning this session's terminal, when it has one. A host uses this
     /// to tell *what* is running in the pane — e.g. to match it against a tool's own
-    /// process registry. nil for backends with no tty (tmux panes) and for a dead child.
+    /// process registry. nil for backends with no tty and for a dead child.
     public var foregroundProcessID: pid_t? {
         pty.foregroundPID
     }
@@ -315,36 +310,13 @@ public final class DamsonSession: ObservableObject {
 
     // MARK: - Internals
 
-    /// Posted (object = the session) when this session's output stream entered tmux `-CC`
-    /// control mode — i.e. the user ran `tmux -CC …` in this pane. The app observes this to
-    /// take the byte stream over into a `TmuxControlClient` (native tmux windows).
-    public static let tmuxControlModeDetectedNotification =
-        Notification.Name("DamsonSessionTmuxControlModeDetected")
-
     /// The version XTVERSION reports after the name ("damson 0.8.5"). Set once by the app at
     /// launch; nil reports the name alone.
     public static var terminalVersion: String?
 
-    /// True while this session's stream is a tmux control-mode stream (post-DCS-takeover):
-    /// bytes route to `onTmuxControlData` instead of the VT parser/grid.
-    public private(set) var inTmuxControlMode = false
-
-    /// Raw control-stream consumer while in tmux control mode. Set by `TmuxTakeoverBackend`
-    /// (synchronously, inside the takeover notification) so the first control bytes that
-    /// followed the DCS introducer aren't lost.
-    public var onTmuxControlData: ((Data) -> Void)?
-
-    /// Resume normal terminal parsing after the control stream ended (`%exit` — the user
-    /// detached or the tmux server quit). The wrapped shell is back at its prompt.
-    public func endTmuxControlMode() {
-        inTmuxControlMode = false
-        onTmuxControlData = nil
-        parser.endTmuxTakeover()
-    }
-
     /// DAMSON_DUMP_OUTPUT=<dir> — append every raw output byte this session receives to a
     /// per-session file in <dir>. The captured stream can be replayed through VTParser+Grid
-    /// in a test to reproduce rendering bugs exactly (docs/TMUX-INTEGRATION.md §15.2).
+    /// in a test to reproduce rendering bugs exactly.
     private lazy var dumpHandle: FileHandle? = {
         guard let dir = ProcessInfo.processInfo.environment["DAMSON_DUMP_OUTPUT"],
               !dir.isEmpty else { return nil }
@@ -370,23 +342,9 @@ public final class DamsonSession: ObservableObject {
     private func handlePTYData(_ data: Data) {
         dumpHandle?.write(data)
         dumpByteCount += UInt64(data.count)
-        if inTmuxControlMode {
-            onTmuxControlData?(data)
-            return
-        }
         onOutput?(data)
         outputBytes.send(data)
         parser.feed(data)
-        if parser.tmuxControlModeDetected {
-            // The user ran `tmux -CC` in this pane. Post FIRST so an observer can install
-            // `onTmuxControlData` (via TmuxTakeoverBackend), THEN hand over the control
-            // bytes that arrived in the same chunk as the DCS introducer.
-            inTmuxControlMode = true
-            NotificationCenter.default.post(
-                name: Self.tmuxControlModeDetectedNotification, object: self)
-            let remainder = parser.takeTakeoverRemainder()
-            if !remainder.isEmpty { onTmuxControlData?(remainder) }
-        }
         gridChanged.send()
     }
 

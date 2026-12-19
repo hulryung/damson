@@ -130,7 +130,7 @@ final class ForegroundPIDTests: XCTestCase {
 
     /// A backend with no controlling terminal inherits the protocol's default rather than
     /// being forced to implement the accessor — this is what keeps existing conformers
-    /// (tmux backends, and any downstream of the DamsonTerminal library product) compiling.
+    /// (test backends, and any downstream of the DamsonTerminal library product) compiling.
     func testBackendsWithoutATTYGetTheDefault() {
         final class TTYlessBackend: SessionIOBackend {
             var onData: ((Data) -> Void)?

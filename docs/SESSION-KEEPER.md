@@ -37,7 +37,7 @@ keep-type one:
    handed-off leaves always get their scrollback written (alt-screen panes without the
    visible frame — the redraw repaints it).
 
-Sessions that can't hand off (tmux panes, the `tmux -CC` control client) terminate as
+Sessions that can't hand off terminate as
 always. If the keeper can't be spawned, the released fds are closed — children get
 SIGHUP, i.e. exactly a normal quit.
 

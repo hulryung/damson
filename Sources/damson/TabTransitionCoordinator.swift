@@ -13,8 +13,8 @@ import DamsonTerminal
 /// (1) The controller owns the coordinator through a single `private(set) lazy var` and nothing
 /// else stores it, so a completion block outliving the controller finds `self` (the coordinator)
 /// already nil and returns before it can touch `host`. (2) The controller cannot be deallocated
-/// *inside* a coordinator call: its strong owners are the app delegate's `compactControllers`
-/// and TmuxIntegrationController, and removal from the former happens in a
+/// *inside* a coordinator call: its strong owner is the app delegate's `compactControllers`,
+/// and removal from it happens in a
 /// `willCloseNotification` block enqueued on the main queue, never within the current call
 /// stack — and the gesture entry points are invoked on a `windowController` the engine is
 /// holding for the duration of the call. So a `guard let self` here yields a live coordinator

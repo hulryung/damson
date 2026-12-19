@@ -260,9 +260,6 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
 
     /// IPC with damson-cli. Bound after the first window is created.
     private var controlSocket: ControlSocketServer?
-    /// Active tmux -CC integrations (one per attach). Kept alive here so the client + host
-    /// window survive; removed on teardown — see docs/TMUX-INTEGRATION.md (P1).
-    private var tmuxControllers: [TmuxIntegrationController] = []
     /// Agent-status badges for panes running Claude Code. Owned here so its sweep timer
     /// lives exactly as long as the app does.
     private var crew: CrewController?
@@ -339,17 +336,6 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         NotificationCenter.default.addObserver(
             forName: .damsonKeybindingsChanged, object: nil, queue: .main
         ) { _ in installMainMenu() }
-        // A pane ran `tmux -CC` → take its stream over into native tmux integration.
-        // queue: nil = deliver synchronously on the posting (main) thread, REQUIRED so the
-        // takeover backend is installed before the first control bytes are forwarded.
-        NotificationCenter.default.addObserver(
-            forName: DamsonSession.tmuxControlModeDetectedNotification, object: nil, queue: nil
-        ) { [weak self] note in
-            // Posted on main (PTY data drains on main); hop is a no-op but satisfies actors.
-            MainActor.assumeIsolated {
-                self?.handleTmuxControlModeDetected(note)
-            }
-        }
         bindControlSocket()
         startControlSocketWatchdog()
         // Sparkle is lazily initialized — it starts automatically on first access.
@@ -370,7 +356,7 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         // them. ORDER MATTERS — handOffAll snapshots preamble/cwd and releases each PTY,
         // so it must run BEFORE any terminate sweep, and toRestorable(handoff:) must run
         // AFTER (it reads the released sessions' snapshots from the records). Whatever
-        // could not be handed off (tmux panes, release failures) is terminated as always.
+        // could not be handed off (release failures) is terminated as always.
         let keep = SessionHandoff.keepEnabled
             && (updateRelaunchPending || restartRequested || keepQuitRequested)
             && !compactControllers.isEmpty
@@ -1308,39 +1294,6 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         spawnWindow()
     }
 
-    /// "Attach tmux (-CC)…" — prompt for an optional target session, then spawn a tmux -CC
-    /// control client whose windows render as Damson tabs (P1). Empty target = new session.
-    /// See docs/TMUX-INTEGRATION.md.
-    @MainActor
-    @objc func attachTmux(_ sender: Any?) {
-        let alert = NSAlert()
-        alert.messageText = "Attach tmux (-CC)"
-        alert.informativeText = "Enter a tmux target session to attach to, or leave blank to start a new session."
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        field.placeholderString = "session name (blank = new)"
-        alert.accessoryView = field
-        alert.addButton(withTitle: "Attach")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-
-        let target = field.stringValue.trimmingCharacters(in: .whitespaces)
-        var controller: TmuxIntegrationController!
-        controller = TmuxIntegrationController(onTeardown: { [weak self] in
-            self?.tmuxControllers.removeAll { $0 === controller }
-        })
-        tmuxControllers.append(controller)
-        controller.start(target: target.isEmpty ? nil : target)
-    }
-
-    /// tmux ▸ Detach — cleanly detach the control client of the tmux host window that is
-    /// currently key. The session keeps running server-side; `%exit` closes the window.
-    @MainActor
-    @objc func detachTmux(_ sender: Any?) {
-        tmuxController(for: NSApp.keyWindow)?.detach()
-    }
-
-    /// Enable "Detach" only while the key window belongs to a tmux integration.
     @MainActor
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleCommandNotifications(_:)) {
@@ -1352,9 +1305,6 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         }
         if item.action == #selector(saveWorkspace(_:)) || item.action == #selector(showProjectSummary(_:)) {
             return activeControlSession() != nil
-        }
-        if item.action == #selector(detachTmux(_:)) {
-            return tmuxController(for: NSApp.keyWindow) != nil
         }
         return true
     }
@@ -1400,28 +1350,6 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         for item in windowTabNumberItems { item.isHidden = !multipleTabs || item.tag > tabCount }
         let multiplePanes = currentPaneCount() >= 2
         for item in windowPaneItems { item.isHidden = !multiplePanes }
-    }
-
-    @MainActor
-    private func tmuxController(for window: NSWindow?) -> TmuxIntegrationController? {
-        guard let window else { return nil }
-        return tmuxControllers.first { $0.hostWindow === window }
-    }
-
-    /// A local pane's stream entered tmux `-CC` control mode (the user ran `tmux -CC` in
-    /// it). Take the stream over into a native tmux integration — same UI as the menu
-    /// attach, no manual step. Must run synchronously within the notification so the first
-    /// control bytes (delivered right after the post) land in the takeover backend.
-    @MainActor
-    func handleTmuxControlModeDetected(_ note: Notification) {
-        guard let session = note.object as? DamsonSession else { return }
-        var controller: TmuxIntegrationController!
-        controller = TmuxIntegrationController(takeoverFrom: session, onTeardown: { [weak self] in
-            self?.tmuxControllers.removeAll { $0 === controller }
-        })
-        tmuxControllers.append(controller)
-        // Size from the host pane's current grid so tmux lays out at the real dimensions.
-        controller.startTakeover(cols: session.grid.cols, rows: session.grid.rows)
     }
 
     /// Cmd+T — if the active window is Compact, add a tab there; otherwise open a new window.
@@ -1777,8 +1705,8 @@ private func buildWindowMenu(into mainMenu: NSMenu, delegate: DamsonAppDelegate)
 }
 
 private func buildToolsMenu(into mainMenu: NSMenu) {
-    // Tools — integrations and utilities. Currently the tmux control-mode (-CC) entry points
-    // (docs/TMUX-INTEGRATION.md); no default shortcuts, added directly rather than via the store.
+    // Tools — integrations and utilities; no default shortcuts, added directly rather than
+    // via the store.
     let toolsMenu = addSubmenu("Tools", to: mainMenu)
     toolsMenu.addItem(menuItem("Command Palette…", #selector(DamsonAppDelegate.showCommandPalette(_:)), .commandPalette))
     let features: [(String, Selector)] = [
@@ -1792,21 +1720,6 @@ private func buildToolsMenu(into mainMenu: NSMenu) {
         ("Enable Quick Terminal Shortcut", #selector(DamsonAppDelegate.toggleQuickTerminalEnabled(_:)))
     ]
     for (title, action) in features { toolsMenu.addItem(NSMenuItem(title: title, action: action, keyEquivalent: "")) }
-    toolsMenu.addItem(.separator())
-    let attachItem = NSMenuItem(
-        title: "Attach tmux (-CC)…",
-        action: #selector(DamsonAppDelegate.attachTmux(_:)),
-        keyEquivalent: ""
-    )
-    toolsMenu.addItem(attachItem)
-    // Enabled (via validateMenuItem) only while the key window is a tmux host. Leaves the
-    // session running server-side; closing the window does the same (detach, never kill).
-    let detachItem = NSMenuItem(
-        title: "Detach tmux",
-        action: #selector(DamsonAppDelegate.detachTmux(_:)),
-        keyEquivalent: ""
-    )
-    toolsMenu.addItem(detachItem)
     toolsMenu.addItem(.separator())
     let computer = NSMenuItem(title: "Computer Control…", action: #selector(ComputerControlPanel.showPanel), keyEquivalent: "")
     computer.target = MainActor.assumeIsolated { ComputerControlPanel.shared }

@@ -53,10 +53,6 @@ public final class VTParser {
         case dcsParam        // ESC P seen — collecting params up to the final byte
         case dcsPassthrough  // unrecognized DCS — swallow payload until ST
         case dcsEsc          // ESC inside a DCS payload (next '\\' is ST)
-        /// tmux `-CC` control mode detected (DCS `1000p`): the stream is no longer VT —
-        /// every subsequent byte is the tmux control protocol. The parser stops interpreting
-        /// and stashes bytes in `takeoverBuffer` for the host to hand to a TmuxControlClient.
-        case tmuxTakeover
     }
 
     private var state: State = .ground
@@ -93,30 +89,6 @@ public final class VTParser {
     private static let maxIntermediates = 4
     private static let maxOSCBytes = 4 * 1024 * 1024
 
-    /// True once the stream entered tmux `-CC` control mode (DCS `1000p` — what the tmux
-    /// client emits when a user runs `tmux -CC` in this terminal). From that point the
-    /// parser interprets nothing; bytes pile into the takeover buffer for the host to hand
-    /// to a `TmuxControlClient`. See docs/TMUX-INTEGRATION.md (P3 auto-detect).
-    public private(set) var tmuxControlModeDetected = false
-    private var takeoverBuffer: [UInt8] = []
-
-    /// Drain the bytes that arrived after the tmux-control DCS introducer (the start of
-    /// the control stream — typically `%begin …`). Call after observing
-    /// `tmuxControlModeDetected`; subsequent feeds keep accumulating here until drained.
-    public func takeTakeoverRemainder() -> Data {
-        let d = Data(takeoverBuffer)
-        takeoverBuffer.removeAll()
-        return d
-    }
-
-    /// Leave tmux-takeover mode (the control client saw `%exit`); the parser resumes
-    /// normal VT interpretation from ground state.
-    public func endTmuxTakeover() {
-        tmuxControlModeDetected = false
-        takeoverBuffer.removeAll()
-        state = .ground
-    }
-
     public init() {}
 
     public func feed(_ data: Data) {
@@ -141,18 +113,11 @@ public final class VTParser {
         privateMarker = nil
         oscBytes.removeAll()
         textBytes.removeAll()
-        tmuxControlModeDetected = false
-        takeoverBuffer.removeAll()
     }
 
     // MARK: - dispatch
 
     private func handle(_ b: UInt8) {
-        // tmux control mode: nothing is VT anymore — stash and bail before CAN/SUB handling.
-        if state == .tmuxTakeover {
-            takeoverBuffer.append(b)
-            return
-        }
         // CAN/SUB — anywhere cancel
         if b == 0x18 || b == 0x1A {
             flushText()
@@ -168,7 +133,6 @@ public final class VTParser {
         case .dcsParam: dcsParamByte(b)
         case .dcsPassthrough: dcsPassthroughByte(b)
         case .dcsEsc: dcsEscByte(b)
-        case .tmuxTakeover: takeoverBuffer.append(b)  // unreachable (handled above)
         }
     }
 
@@ -337,9 +301,8 @@ public final class VTParser {
     // MARK: - DCS (ESC P)
 
     /// DCS parameter section — same shape as CSI (params ; intermediates) up to a final
-    /// byte, after which the payload runs to ST. The only DCS we ACT on is tmux's
-    /// control-mode introducer `1000p`; everything else (sixel, DECRQSS, …) is swallowed
-    /// so its payload can't leak into the grid as text.
+    /// byte, after which the payload runs to ST. No DCS is acted on; each one (sixel,
+    /// DECRQSS, …) is swallowed so its payload can't leak into the grid as text.
     private func dcsParamByte(_ b: UInt8) {
         switch b {
         case 0x30...0x39: // digit
@@ -355,15 +318,7 @@ public final class VTParser {
         case 0x20...0x2F:
             if intermediates.count < Self.maxIntermediates { intermediates.append(b) }
         case 0x40...0x7E:
-            if params.count < Self.maxCSIParams { params.append(currentParam) }
-            if b == 0x70 /* 'p' */, params == [1000], privateMarker == nil, intermediates.isEmpty {
-                // tmux -CC "enter control mode". Everything after this byte is the control
-                // protocol, not VT — hand the stream over (see tmuxControlModeDetected).
-                tmuxControlModeDetected = true
-                state = .tmuxTakeover
-            } else {
-                state = .dcsPassthrough
-            }
+            state = .dcsPassthrough
         case 0x1B:
             enterEscape()
         default:

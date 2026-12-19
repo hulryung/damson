@@ -1,7 +1,7 @@
 import XCTest
 @testable import DamsonTerminal
 
-/// Replay harness for `DAMSON_DUMP_OUTPUT` captures (docs/TMUX-INTEGRATION.md §15.2):
+/// Replay harness for `DAMSON_DUMP_OUTPUT` captures:
 /// feeds a captured raw output stream through the same DamsonSession → VTParser → Grid
 /// path the app uses, then prints the final visible grid and scans for corruption
 /// (U+FFFD cells). Point it at a capture with:
