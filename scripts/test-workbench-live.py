@@ -52,7 +52,7 @@ while True:
                        "--window", "audit-" + uuid.uuid4().hex,
                        "--", "/usr/bin/python3", str(script), str(state))["id"]
         try:
-            for status in ["running", "waiting", "completed", "failed", "unknown", "clear"]:
+            for status in ["running", "waiting", "idle", "completed", "failed", "unknown", "clear"]:
                 state.write_text(status)
                 expected = None if status == "clear" else status
                 deadline = time.monotonic() + 6

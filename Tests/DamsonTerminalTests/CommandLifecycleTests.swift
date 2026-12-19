@@ -54,6 +54,8 @@ final class CommandLifecycleTests: XCTestCase {
         XCTAssertNotNil(session.agentStateReportedAt)
         feed("\u{1b}]777;damson;agent;unsupported\u{7}")
         XCTAssertEqual(session.reportedAgentState, .waiting)
+        feed("\u{1b}]777;damson;agent;idle\u{7}")
+        XCTAssertEqual(session.reportedAgentState, .idle)
         feed("\u{1b}]777;damson;agent;completed\u{7}")
         XCTAssertEqual(session.reportedAgentState, .completed)
         feed("\u{1b}]777;damson;agent;clear\u{7}")

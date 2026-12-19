@@ -77,6 +77,10 @@ chmod 0755 "$RESOURCES_DIR/damson-crew"
 # the counterpart of the Claude Code skill the marketplace ships.
 mkdir -p "$RESOURCES_DIR/agents"
 cp "$REPO_ROOT/Resources/agents/codex-damson-orchestration.md" "$RESOURCES_DIR/agents/"
+# The status-badge hook Settings installs for Codex and Antigravity, which publish no
+# session record of their own (docs/WORKBENCH.md).
+cp "$REPO_ROOT/Resources/agents/damson-agent-report.sh" "$RESOURCES_DIR/agents/"
+chmod 0755 "$RESOURCES_DIR/agents/damson-agent-report.sh"
 
 # damson-keeper — session-survival daemon spawned by the app at restart handoff.
 cp "$KEEPER_BIN" "$MACOS_DIR/damson-keeper"

@@ -272,7 +272,7 @@ struct DamsonSettingsView: View {
                 caption("When on (default), the pane under the mouse cursor activates without a click. Only meaningful in split windows.")
                 Toggle("Show agent status badges", isOn: $showAgentBadges)
                     .setting("damson.showAgentBadges")
-                caption("When on, a pane running Claude Code shows a small status badge in its top-right corner (● working, ❯ running a command, ○ idle, ? waiting for you). Off by default. A tab whose agent is waiting for you is marked either way.")
+                caption("When on, a pane running an agent (Claude Code, or Codex and Antigravity once their status hooks are installed under Agents) shows a small status badge in its top-right corner (● working, ❯ running a command, ○ idle, ? waiting for you). Off by default. A tab whose agent is waiting for you is marked either way.")
                 Toggle("Even splits", isOn: $evenSplits)
                     .setting("damson.evenSplits")
                 caption("When on (default), splitting (⌘D / ⌘⇧D) or closing (⌘W) a pane evens out every pane left in the same row or column — a third split gives ⅓ · ⅓ · ⅓. When off, a split just halves the active pane (½ · ¼ · ¼) and a close hands all of its space to the neighbor.")
@@ -514,6 +514,17 @@ struct DamsonSettingsView: View {
                         + "/damson-orchestration prompt in ~/.codex/prompts for Codex, which has no "
                         + "plugins. Both are safe to press again to update.")
 
+                HStack {
+                    Text("Status hooks")
+                    Spacer()
+                    Button("Codex") { installStatusHooks(.codex) }
+                    Button("Antigravity") { installStatusHooks(.antigravity) }
+                }
+                caption("Lets panes running Codex or Antigravity show the same status badge and "
+                        + "activity as Claude Code, which needs no hook. Adds entries to "
+                        + "~/.codex/hooks.json or ~/.gemini/config/hooks.json and keeps the hooks "
+                        + "already there. Codex asks you to approve new hooks with /hooks.")
+
                 if let message = toolMessage ?? skillMessage {
                     Text(message).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
                 }
@@ -660,6 +671,45 @@ struct DamsonSettingsView: View {
         }
         skillMessage = nil
         refreshToolStatus()
+    }
+
+    private enum StatusHookTarget { case codex, antigravity }
+
+    private func installStatusHooks(_ target: StatusHookTarget) {
+        let home = URL(fileURLWithPath: NSHomeDirectory())
+        let source = toolSource.appendingPathComponent("agents/damson-agent-report.sh")
+        let script = home.appendingPathComponent(
+            "Library/Application Support/Damson/agent-hooks/\(AgentHookInstall.scriptName)")
+        do {
+            try AgentHookInstall.installScript(from: source, to: script)
+            let file: URL
+            let changed: Bool
+            switch target {
+            case .codex:
+                file = home.appendingPathComponent(".codex/hooks.json")
+                changed = try AgentHookInstall.install(into: file) {
+                    try AgentHookInstall.mergedCodexHooks(existing: $0, script: script.path)
+                }
+            case .antigravity:
+                file = home.appendingPathComponent(".gemini/config/hooks.json")
+                changed = try AgentHookInstall.install(into: file) {
+                    try AgentHookInstall.mergedAntigravityHooks(existing: $0, script: script.path)
+                }
+            }
+            let name = target == .codex ? "Codex" : "Antigravity"
+            if !changed {
+                skillMessage = "\(name) status hooks already up to date."
+            } else if target == .codex {
+                skillMessage = "Added status hooks to \(shortPath(file.path)) — run /hooks in "
+                    + "Codex to approve them, then start a new session."
+            } else {
+                skillMessage = "Added status hooks to \(shortPath(file.path)) — start a new "
+                    + "Antigravity session to pick them up."
+            }
+        } catch {
+            skillMessage = "Could not install the status hooks: \(error.localizedDescription)"
+        }
+        toolMessage = nil
     }
 
     private func installCodexPrompt() {

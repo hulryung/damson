@@ -75,7 +75,9 @@ public enum CommandNotificationPolicy {
 }
 
 public enum ReportedAgentState: String, CaseIterable {
-    case running, waiting, completed, failed, unknown
+    /// `idle` is the agent sitting at its prompt between turns. Unlike `completed` it
+    /// claims nothing about the work, so hooks use it for "the turn stopped".
+    case running, waiting, idle, completed, failed, unknown
 }
 
 /// An explicit OSC 777 agent report, tied to the process group that owned the terminal's

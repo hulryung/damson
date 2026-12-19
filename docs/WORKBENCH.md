@@ -56,13 +56,13 @@ instead. Inside tmux, wrap it for passthrough
 printf '\033Ptmux;\033\033]777;damson;agent;running\007\033\\' > /dev/tty
 ```
 
-States: `running`, `waiting`, `completed`, `failed`, `unknown`. `clear` removes the
+States: `running`, `waiting`, `idle`, `completed`, `failed`, `unknown`. `clear` removes the
 report. The report is scoped to the emitting PTY and includes a receipt timestamp
 in the activity panel. It takes precedence over a Claude observation for that
 pane. Reports also appear in `pane-info` and `watch-agents`. Existing Claude
 statuses remain unchanged when no explicit report exists.
 
-Only `running` and `waiting` map onto existing ambient/attention badges. The
+Only `running`, `waiting` and `idle` map onto existing ambient/attention badges. The
 activity panel and protocol preserve the other explicit states. A provider's
 `completed` report is not proof that external validation passed, and does not
 advance managed workflows. Inactivity is never interpreted as completion.
@@ -75,9 +75,26 @@ no longer exists the report is dropped, so an agent that exits or crashes withou
 by a short-lived external command typed at the prompt expires when that command exits;
 send it from the agent's own process, its hooks, or a shell builtin (`printf` in a
 wrapper function belongs to the shell and lasts until `clear` or the shell exits).
-Panes without a tty to ask (tmux `-CC`) keep reports until `clear`. Other providers
-are not automatically instrumented; a launcher without reports remains unknown. Remote sessions must arrange for
+Panes without a tty to ask (tmux `-CC`) keep reports until `clear`. Remote sessions must arrange for
 reports to reach the local terminal (for example tmux passthrough).
+
+### Codex and Antigravity
+
+Neither publishes a session record, so Settings → Agents → **Status hooks** installs
+lifecycle hooks that send the reports above. Both buttons copy one script to
+`~/Library/Application Support/Damson/agent-hooks/damson-agent-report` and merge entries
+into the tool's own hooks file, leaving hooks damson did not write alone:
+
+| Tool | File | Events → state |
+| --- | --- | --- |
+| Codex | `~/.codex/hooks.json` | `SessionStart`, `Stop` → `idle`; `UserPromptSubmit`, `PostToolUse` → `running`; `PermissionRequest` → `waiting`; `SessionEnd` → `clear` |
+| Antigravity (`agy`) | `~/.gemini/config/hooks.json`, under `damson-status` | `SessionStart`, `Stop` → `idle`; `PreInvocation` → `running` |
+
+Codex runs a new hook only after it is approved with `/hooks`. Codex starts hooks without
+a controlling terminal (measured on codex-cli 0.179.0: `/dev/tty` fails while the parent
+`codex` owns the pane's tty), so the script falls back to the terminal of its nearest
+ancestor that has one. Antigravity has no event for an approval prompt, so its panes never
+show `waiting`. Other launchers are not instrumented and remain unknown.
 
 ## Storage and limits
 

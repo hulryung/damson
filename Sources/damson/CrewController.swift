@@ -80,6 +80,7 @@ final class CrewController {
             switch state {
             case .running: return .busy
             case .waiting: return .waiting
+            case .idle: return .idle
             case .completed, .failed, .unknown: return nil
             }
         }
