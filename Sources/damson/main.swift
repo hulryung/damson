@@ -1235,6 +1235,8 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     /// are 2 or more open sessions (tabs/panes). A single idle session quits immediately without asking.
     /// With the keep-sessions feature on, the dialog gains "Keep Sessions & Quit" — the panes'
     /// programs keep running in the background and the next launch reattaches to them.
+    /// With it off (Compact windows only), the dialog says the sessions will be lost and
+    /// offers "Turn On in Settings…", which cancels the quit and reveals the switch.
     /// Restart-type terminations (update install, Restart Damson) never ask: keeping the
     /// sessions is the point of those, and Sparkle already ran its own confirmation UI.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -1245,13 +1247,50 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         guard busy > 0 || total > 1 else { return .terminateNow }
 
         let keepOffered = SessionHandoff.keepEnabled && !compactControllers.isEmpty
+        // The feature exists but is off: say so, and offer the way to the switch. The user
+        // may simply not know (or have forgotten) that this quit doesn't have to end the
+        // sessions. "Don't remind me again" brings back the plain dialog.
+        let keepReminder = !SessionHandoff.keepEnabled && !compactControllers.isEmpty
+            && !UserDefaults.standard.bool(forKey: SessionHandoff.reminderSuppressedKey)
 
         let alert = NSAlert()
-        alert.alertStyle = .warning
+        // Three looks, so the dialog itself tells which quit this is: sessions can be kept
+        // (plain), sessions will be lost and that is avoidable (caution badge), plain confirm.
+        alert.alertStyle = keepOffered ? .informational : keepReminder ? .critical : .warning
+        if keepReminder {
+            alert.messageText = busy > 0
+                ? (busy == 1 ? "Quitting will terminate a running process."
+                             : "Quitting will terminate \(busy) running processes.")
+                : "Quitting will close all \(total) tabs/panes."
+            alert.informativeText = "\"Keep sessions running across restarts\" is off, so "
+                + "nothing survives this quit. Turn it on in Settings and Damson can leave "
+                + (busy > 0 ? "running programs" : "your shells")
+                + " in the background and pick them up at the next launch."
+            alert.addButton(withTitle: "Quit")                 // first (default / Return)
+            alert.addButton(withTitle: "Cancel")               // second (Esc)
+            alert.addButton(withTitle: "Turn On in Settings…") // third — cancels the quit
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = "Don't remind me again"
+            NSApp.activate(ignoringOtherApps: true)
+            let reply = alert.runModal()
+            if alert.suppressionButton?.state == .on {
+                UserDefaults.standard.set(true, forKey: SessionHandoff.reminderSuppressedKey)
+            }
+            switch reply {
+            case .alertFirstButtonReturn:
+                return .terminateNow
+            case .alertThirdButtonReturn:
+                SettingsModel.requestReveal("damson.keepSessionsOnRestart")
+                showSettings(nil)
+                return .terminateCancel
+            default:
+                return .terminateCancel
+            }
+        }
         if busy > 0 {
-            alert.messageText = busy == 1
-                ? "A process is still running."
-                : "\(busy) processes are still running."
+            alert.messageText = keepOffered
+                ? (busy == 1 ? "Keep the running process?" : "Keep the \(busy) running processes?")
+                : (busy == 1 ? "A process is still running." : "\(busy) processes are still running.")
             alert.informativeText = keepOffered
                 ? "\"Keep Sessions & Quit\" leaves "
                     + (busy == 1 ? "it" : "them")
@@ -1260,7 +1299,9 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 : "Quitting Damson will terminate "
                     + (busy == 1 ? "it." : "them.") + " Quit anyway?"
         } else {
-            alert.messageText = "Damson has \(total) open tabs/panes."
+            alert.messageText = keepOffered
+                ? "Keep the \(total) open tabs/panes?"
+                : "Damson has \(total) open tabs/panes."
             alert.informativeText = keepOffered
                 ? "\"Keep Sessions & Quit\" keeps their shells running in the background; "
                     + "the next launch picks them up right where they are. \"Quit\" closes them all."

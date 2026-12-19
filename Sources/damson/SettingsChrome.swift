@@ -12,16 +12,42 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var defaultsTick = 0
 
     private var observer: NSObjectProtocol?
+    private var revealObserver: NSObjectProtocol?
     private var clearHighlight: DispatchWorkItem?
+
+    /// A setting some other part of the app wants shown (the quit dialog's "Turn On in
+    /// Settings…"). Held here because the model is born with the Settings window: a
+    /// request made before the window exists is picked up in `init`, one made while it is
+    /// open arrives through the notification.
+    private static var pendingReveal: String?
+    private static let revealRequested = Notification.Name("DamsonSettingsRevealRequested")
+
+    /// Ask the Settings window to open on `key`'s page and flash its row. Call before
+    /// showing the window.
+    static func requestReveal(_ key: String) {
+        pendingReveal = key
+        NotificationCenter.default.post(name: revealRequested, object: nil)
+    }
 
     init() {
         observer = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.defaultsTick &+= 1 }
+        revealObserver = NotificationCenter.default.addObserver(
+            forName: SettingsModel.revealRequested, object: nil, queue: .main
+        ) { [weak self] _ in self?.consumePendingReveal() }
+        consumePendingReveal()
     }
 
     deinit {
         if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let revealObserver { NotificationCenter.default.removeObserver(revealObserver) }
+    }
+
+    private func consumePendingReveal() {
+        guard let key = SettingsModel.pendingReveal, let item = SettingsCatalog.item(key) else { return }
+        SettingsModel.pendingReveal = nil
+        reveal(item)
     }
 
     func isModified(_ key: String) -> Bool {

@@ -29,6 +29,10 @@ enum SessionHandoff {
         UserDefaults.standard.bool(forKey: "damson.keepSessionsOnRestart")
     }
 
+    /// Set by the quit dialog's "Don't remind me again": stop pointing at the switch above
+    /// when it is off. Not a catalog setting — turning the feature on makes it moot.
+    static let reminderSuppressedKey = "damson.keepSessionsReminderSuppressed"
+
     // MARK: - Quit side
 
     /// Hand every releasable compact-window session to a fresh keeper. Returns the

@@ -5,6 +5,11 @@ panes, and the programs running in them survive an app restart: a Sparkle update
 the App menu's "Restart Damson", or "Keep Sessions & Quit" in the quit dialog. Plain
 "Quit" still terminates everything.
 
+With the setting off, the quit dialog of a Compact window says so — a caution-badged alert
+whose "Turn On in Settings…" button cancels the quit and opens Settings on this switch
+(`SettingsModel.requestReveal`). "Don't remind me again"
+(`damson.keepSessionsReminderSuppressed`) brings back the plain confirmation.
+
 ## Why a separate process
 
 A terminal's children die with it because closing the LAST descriptor of a PTY master
