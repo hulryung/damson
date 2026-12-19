@@ -202,9 +202,14 @@ final class TabTransitionCoordinator {
             fade = false
             // Spring settle (built below). Paint the container so the few points the spring
             // briefly overshoots past the edge match the terminal bg instead of flashing the
-            // window behind. The group is paced linearly; the spring carries its own curve.
-            let themeBG = (host.activeSession?.config.theme ?? DamsonConfig.fromUserDefaults().theme).background
-            host.contentContainer.layer?.backgroundColor = themeBG.cgColor
+            // window behind. Only for an opaque background, and only while the slide runs
+            // (cleared on completion): the paint is opaque, so under a translucent background
+            // it would hide the desktop behind every pane — there the overshoot simply shows
+            // the same backdrop the panes do. The group is paced linearly; the spring
+            // carries its own curve.
+            let config = host.activeSession?.config ?? DamsonConfig.fromUserDefaults()
+            host.contentContainer.layer?.backgroundColor =
+                config.backgroundOpacity < 1 ? nil : config.theme.background.cgColor
             dur = CompactWindowController.tabSlideSpringDuration
             timing = CAMediaTimingFunction(name: .linear)
         case .crossfade, .none:
@@ -225,6 +230,7 @@ final class TabTransitionCoordinator {
             // Superseded by a newer switch? It now owns these views' cleanup — bail so we
             // don't detach/reset something the new switch is mid-animating.
             if let self, self.tabSwitchGeneration != generation { return }
+            self?.host.contentContainer.layer?.backgroundColor = nil
             if let outgoing {
                 // Detach unless something re-selected it mid-animation (it would then be
                 // the currently-shown tree and must stay).
