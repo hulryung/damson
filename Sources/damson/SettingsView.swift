@@ -39,6 +39,7 @@ struct DamsonSettingsView: View {
     @StateObject private var model = SettingsModel()
     @State private var confirmResetAll = false
     @AppStorage("damson.focusFollowsMouse") private var focusFollowsMouse: Bool = true
+    @AppStorage("damson.showAgentBadges") private var showAgentBadges: Bool = false
     @AppStorage("damson.evenSplits") private var evenSplits: Bool = true
     @AppStorage("damson.newTabDirectory") private var newTabDirRaw: String = NewTabDirectory.home.rawValue
     @AppStorage("damson.backgroundOpacity") private var backgroundOpacity: Double = 0.9
@@ -269,6 +270,9 @@ struct DamsonSettingsView: View {
                 Toggle("Focus follows mouse", isOn: $focusFollowsMouse)
                     .setting("damson.focusFollowsMouse")
                 caption("When on (default), the pane under the mouse cursor activates without a click. Only meaningful in split windows.")
+                Toggle("Show agent status badges", isOn: $showAgentBadges)
+                    .setting("damson.showAgentBadges")
+                caption("When on, a pane running Claude Code shows a small status badge in its top-right corner (● working, ❯ running a command, ○ idle, ? waiting for you). Off by default. A tab whose agent is waiting for you is marked either way.")
                 Toggle("Even splits", isOn: $evenSplits)
                     .setting("damson.evenSplits")
                 caption("When on (default), splitting (⌘D / ⌘⇧D) or closing (⌘W) a pane evens out every pane left in the same row or column — a third split gives ⅓ · ⅓ · ⅓. When off, a split just halves the active pane (½ · ¼ · ¼) and a close hands all of its space to the neighbor.")

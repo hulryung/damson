@@ -107,6 +107,8 @@ public enum SettingsCatalog {
                     keywords: ["animation", "switch", "탭", "전환"]),
         SettingItem("damson.focusFollowsMouse", "Focus follows mouse", .window, "Window", .bool(true),
                     keywords: ["hover", "pointer", "pane", "포커스", "마우스"]),
+        SettingItem("damson.showAgentBadges", "Show agent status badges", .window, "Window", .bool(false),
+                    keywords: ["claude", "agent", "pill", "idle", "busy", "배지", "에이전트", "상태"]),
         SettingItem("damson.evenSplits", "Even splits", .window, "Window", .bool(true),
                     keywords: ["split", "equal", "pane", "분할"]),
         SettingItem("damson.newTabDirectory", "New tab directory", .window, "Window", .string("home"),

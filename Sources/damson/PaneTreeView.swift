@@ -1462,11 +1462,12 @@ final class PaneTreeView: NSView {
     func refreshAgentBadges(_ badge: (DamsonSession) -> AgentBadge?) -> AgentBadge? {
         var firstLeafBadge: AgentBadge?
         var sawFirst = false
+        let showPill = AgentBadgeVisibility.enabled
         func walk(_ view: NSView) {
             if let wrapper = view as? PaneLeafWrapper,
                case .leaf(let session, _) = wrapper.leaf.kind {
                 let b = badge(session)
-                wrapper.setAgentBadge(b)
+                wrapper.setAgentBadge(showPill ? b : nil)
                 if !sawFirst { firstLeafBadge = b; sawFirst = true }
             }
             for sub in view.subviews { walk(sub) }
