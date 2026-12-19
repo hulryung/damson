@@ -464,6 +464,9 @@ struct DamsonSettingsView: View {
                         .foregroundColor(.secondary)
                 }
             }
+            Section("Permissions") {
+                PermissionsSettingsRows()
+            }
             Section("Settings File") {
                 HStack {
                     Button("Export Settings…") { SettingsTransfer.exportSettings() }
