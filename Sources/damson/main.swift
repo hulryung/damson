@@ -1829,6 +1829,8 @@ func installMainMenu() {
 let app = NSApplication.shared
 app.setActivationPolicy(.regular)
 
+// Before anything enumerates fonts: AppKit caches the family list on first use.
+FontDiscovery.activateUnregisteredFonts()
 let appDelegate = DamsonAppDelegate()
 app.delegate = appDelegate
 

@@ -6,6 +6,29 @@ import AppKit
 /// If a Nerd Font is installed it is preferred (so Starship/Powerlevel10k powerline
 /// glyphs don't break). Otherwise it falls back to Menlo.
 enum FontDiscovery {
+    /// Activates, for this process only, font files that sit in the Fonts folders but that
+    /// macOS has not registered. Such a font (seen with Homebrew-cask installs) is missing
+    /// from `availableFontFamilies` and can't be loaded by name, so it never reached the
+    /// font picker. Call once at launch, before anything enumerates or loads fonts.
+    static func activateUnregisteredFonts() {
+        let registered = Set(((CTFontManagerCopyAvailableFontURLs() as? [URL]) ?? [])
+            .map { $0.resolvingSymlinksInPath().path })
+        let fm = FileManager.default
+        let folders = [fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Fonts"),
+                       URL(fileURLWithPath: "/Library/Fonts")]
+        var missing: [URL] = []
+        for folder in folders {
+            guard let files = fm.enumerator(at: folder, includingPropertiesForKeys: nil) else { continue }
+            for case let url as URL in files
+            where ["ttf", "otf", "ttc", "otc"].contains(url.pathExtension.lowercased())
+                && !registered.contains(url.resolvingSymlinksInPath().path) {
+                missing.append(url)
+            }
+        }
+        guard !missing.isEmpty else { return }
+        CTFontManagerRegisterFontURLs(missing as CFArray, .process, true, nil)
+    }
+
     /// Font families usable in a terminal (fixed-width), sorted alphabetically.
     ///
     /// Looking only at `NSFont.isFixedPitch` **drops Korean/CJK merged fonts**: they carry
