@@ -59,7 +59,7 @@ public struct DamsonConfig {
     /// stay opaque) and what's behind the window shows through. The window's isOpaque/blur is matched
     /// alongside by the app (window controller).
     public var backgroundOpacity: CGFloat
-    /// Whether to lay a frosted-glass blur (NSVisualEffectView) behind the translucent background. Default OFF.
+    /// Whether to lay a frosted-glass blur (NSVisualEffectView) behind the translucent background. Default ON.
     /// Not visible when backgroundOpacity is 1.0 (the background is opaque).
     public var backgroundBlur: Bool
     /// Inner padding between the window edges and the terminal grid, in points
@@ -113,7 +113,7 @@ public struct DamsonConfig {
         doubleWidthIcons: Bool = true,
         ambiguousWide: Bool = false,
         backgroundOpacity: CGFloat = 0.9,
-        backgroundBlur: Bool = false,
+        backgroundBlur: Bool = true,
         padding: NSSize = NSSize(width: 4, height: 4),
         screenEffect: ScreenEffect = .none,
         screenEffectIntensity: CGFloat = 1.0,

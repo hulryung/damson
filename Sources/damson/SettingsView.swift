@@ -45,7 +45,8 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.backgroundOpacity") private var backgroundOpacity: Double = 0.9
     @AppStorage("damson.paddingH") private var paddingH: Double = 4
     @AppStorage("damson.paddingV") private var paddingV: Double = 4
-    @AppStorage("damson.backgroundBlur") private var backgroundBlur: Bool = false
+    @AppStorage("damson.backgroundBlur") private var backgroundBlur: Bool = true
+    @AppStorage("damson.backgroundBlurRadius") private var backgroundBlurRadius: Double = 8
     @AppStorage("damson.quickTerminal") private var quickTerminalEnabled: Bool = false
     @AppStorage("damson.screenEffect") private var screenEffectRaw: String = ScreenEffect.none.rawValue
     @AppStorage("damson.screenEffectIntensity") private var screenEffectIntensity: Double = 1.0
@@ -138,6 +139,7 @@ struct DamsonSettingsView: View {
         .onChange(of: paddingH) { _ in postChanged() }
         .onChange(of: paddingV) { _ in postChanged() }
         .onChange(of: backgroundBlur) { _ in postChanged() }
+        .onChange(of: backgroundBlurRadius) { _ in postChanged() }
         .onChange(of: tabBarTransparent) { _ in postChanged() }
         .onChange(of: screenEffectRaw) { _ in postChanged() }
         .onChange(of: screenEffectIntensity) { _ in postChanged() }
@@ -297,10 +299,15 @@ struct DamsonSettingsView: View {
                 sliderRow("Background Opacity", value: $backgroundOpacity, range: 0.2...1.0, step: nil,
                           label: "\(Int((backgroundOpacity * 100).rounded()))%")
                     .setting("damson.backgroundOpacity")
-                Toggle("Background Blur (frosted glass)", isOn: $backgroundBlur)
+                Toggle("Background Blur", isOn: $backgroundBlur)
                     .disabled(backgroundOpacity >= 1.0)
                     .setting("damson.backgroundBlur")
-                caption("Lowering the background opacity lets what's behind the window show through. Blur frosts that backdrop like frosted glass (no effect at 100% opacity).")
+                sliderRow("Blur Amount", value: $backgroundBlurRadius,
+                          range: WindowChrome.blurRadiusRange, step: 1,
+                          label: "\(Int(backgroundBlurRadius.rounded()))")
+                    .disabled(backgroundOpacity >= 1.0 || !backgroundBlur)
+                    .setting("damson.backgroundBlurRadius")
+                caption("Lowering the background opacity lets what's behind the window show through. Blur softens that backdrop; a higher amount hides more of it (no effect at 100% opacity).")
             }
             SettingsSection(.window, "Quick Terminal") {
                 Toggle("Global quick-terminal shortcut", isOn: $quickTerminalEnabled)
@@ -1181,7 +1188,7 @@ extension DamsonConfig {
         if let o = d.object(forKey: "damson.backgroundOpacity") as? Double {
             config.backgroundOpacity = CGFloat(max(0.2, min(1.0, o)))
         }
-        config.backgroundBlur = d.bool(forKey: "damson.backgroundBlur")
+        if let blur = d.object(forKey: "damson.backgroundBlur") as? Bool { config.backgroundBlur = blur }
         if let raw = d.string(forKey: "damson.screenEffect"),
            let e = ScreenEffect(rawValue: raw) {
             config.screenEffect = e
