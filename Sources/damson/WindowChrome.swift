@@ -13,7 +13,7 @@ enum WindowChrome {
     /// Reads the current settings from UserDefaults and applies them.
     static func applyFromDefaults(to window: NSWindow) {
         let d = UserDefaults.standard
-        let opacity = (d.object(forKey: "damson.backgroundOpacity") as? Double) ?? 1.0
+        let opacity = (d.object(forKey: "damson.backgroundOpacity") as? Double) ?? 0.9
         let blur = d.bool(forKey: "damson.backgroundBlur")
         apply(to: window, opacity: CGFloat(opacity), blur: blur)
     }

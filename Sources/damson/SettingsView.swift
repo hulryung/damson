@@ -15,7 +15,7 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.tabBarPosition") private var tabBarPositionRaw: String = TabBarPosition.top.rawValue
     @AppStorage("damson.tabBarStyle") private var tabBarStyleRaw: String = TabBarStyle.compact.rawValue
     @AppStorage("damson.imeStyle") private var imeStyleRaw: String = IMECompositionStyle.none.rawValue
-    @AppStorage("damson.theme") private var themeName: String = DamsonTheme.defaultDark.name
+    @AppStorage("damson.theme") private var themeName: String = DamsonTheme.initial.name
     @AppStorage("damson.autoUpdate") private var autoUpdate: Bool = false
     @AppStorage("damson.cursorBlink") private var cursorBlink: Bool = false
     @AppStorage("damson.animations") private var animations: Bool = true
@@ -41,7 +41,7 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.focusFollowsMouse") private var focusFollowsMouse: Bool = true
     @AppStorage("damson.evenSplits") private var evenSplits: Bool = true
     @AppStorage("damson.newTabDirectory") private var newTabDirRaw: String = NewTabDirectory.home.rawValue
-    @AppStorage("damson.backgroundOpacity") private var backgroundOpacity: Double = 1.0
+    @AppStorage("damson.backgroundOpacity") private var backgroundOpacity: Double = 0.9
     @AppStorage("damson.paddingH") private var paddingH: Double = 4
     @AppStorage("damson.paddingV") private var paddingV: Double = 4
     @AppStorage("damson.backgroundBlur") private var backgroundBlur: Bool = false
@@ -827,7 +827,7 @@ struct DamsonSettingsView: View {
 
     private var previewTheme: DamsonTheme {
         if themeName == DamsonTheme.customName { return CustomTheme.load().toTheme() }
-        return DamsonTheme.preset(named: themeName) ?? .defaultDark
+        return DamsonTheme.preset(named: themeName) ?? .initial
     }
 
     private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>,
@@ -891,7 +891,7 @@ struct ThemeBrowser: View {
 
     private var selectedTheme: DamsonTheme {
         if themeName == DamsonTheme.customName { return CustomTheme.load().toTheme() }
-        return DamsonTheme.preset(named: themeName) ?? .defaultDark
+        return DamsonTheme.preset(named: themeName) ?? .initial
     }
 
     /// Move the selection by delta from the current position (clamped to range). For ↑↓ key browsing.

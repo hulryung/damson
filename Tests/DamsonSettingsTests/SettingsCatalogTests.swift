@@ -226,7 +226,7 @@ final class SettingsCatalogSourceTests: XCTestCase {
                     // `TabBarStyle.compact.rawValue` — a case name equal to its raw value.
                     XCTAssertEqual(String(raw), str, s.key)
                 } else if e.hasSuffix(".name") {
-                    continue   // DamsonTheme.defaultDark.name: not visible from here; catalogued as "Default Dark"
+                    continue   // DamsonTheme.initial.name: not visible from here; catalogued as "macOS Terminal"
                 } else {
                     XCTFail("\(s.key): can't read default `\(e)`")
                 }

@@ -100,7 +100,7 @@ public struct DamsonConfig {
     public init(
         fontFamily: String = "Menlo",
         fontSize: CGFloat = 13,
-        theme: DamsonTheme = .defaultDark,
+        theme: DamsonTheme = .initial,
         scrollbackBytes: Int = 10_000_000,
         scrollbackLines: Int = 10_000,
         imeStyle: IMECompositionStyle = .none,
@@ -112,7 +112,7 @@ public struct DamsonConfig {
         showScrollbar: Bool = false,
         doubleWidthIcons: Bool = true,
         ambiguousWide: Bool = false,
-        backgroundOpacity: CGFloat = 1.0,
+        backgroundOpacity: CGFloat = 0.9,
         backgroundBlur: Bool = false,
         padding: NSSize = NSSize(width: 4, height: 4),
         screenEffect: ScreenEffect = .none,

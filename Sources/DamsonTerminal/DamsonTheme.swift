@@ -122,7 +122,7 @@ public extension DamsonTheme {
     /// ~34 themes (each allocating ~19 NSColors) are built once, not on every access.
     static let presets: [DamsonTheme] = [
             // dark
-            .defaultDark, .dracula, .monokai, .oneDark, .nord, .gruvboxDark,
+            .macTerminal, .defaultDark, .dracula, .monokai, .oneDark, .nord, .gruvboxDark,
             .solarizedDark, .tokyoNight, .tokyoNightStorm, .catppuccinMocha,
             .catppuccinMacchiato, .catppuccinFrappe, .nightOwl, .ayuDark, .ayuMirage,
             .githubDark, .rosePine, .rosePineMoon, .palenight, .cobalt2,
@@ -137,7 +137,24 @@ public extension DamsonTheme {
         presets.first { $0.name == name }
     }
 
-    /// Dark theme close to the xterm default (damson's default).
+    /// The theme a fresh install starts with.
+    static var initial: DamsonTheme { .macTerminal }
+
+    /// Terminal.app's Basic profile in Dark Mode: charcoal background, white text and
+    /// Terminal's ANSI palette as it renders in sRGB (damson's default).
+    static var macTerminal: DamsonTheme {
+        DamsonTheme(
+            name: "macOS Terminal",
+            background: c(0x1E1E1E), foreground: c(0xFFFFFF), cursor: c(0x9E9E9E),
+            ansi: [
+                c(0x000000), c(0xC23621), c(0x25BC24), c(0xADAD27),
+                c(0x492EE1), c(0xD338D3), c(0x33BBC8), c(0xCBCCCD),
+                c(0x818383), c(0xFC391F), c(0x31E722), c(0xEAEC23),
+                c(0x5833FF), c(0xF935F8), c(0x14F0F0), c(0xE9EBEB),
+            ])
+    }
+
+    /// Dark theme close to the xterm default.
     static var defaultDark: DamsonTheme {
         DamsonTheme(
             name: "Default Dark",
