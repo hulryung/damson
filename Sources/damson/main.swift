@@ -331,6 +331,7 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             name: .damsonSettingsChanged,
             object: nil
         )
+        observeRevealForRepaint()
         // Keybinding change → rebuild the menu (no refresh needed for view hooks since
         // they read the store live).
         NotificationCenter.default.addObserver(
@@ -1211,6 +1212,54 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             cc.applyTabBarBackground()   // reflect theme/transparency option changes
             if let w = cc.window { WindowChrome.applyFromDefaults(to: w) }
         }
+    }
+
+    // MARK: - Repaint after the window was hidden
+
+    /// While a window is not on screen — the screen saver, the lock screen, display sleep,
+    /// another Space — the window server may drop the terminal's Metal frames. Nothing
+    /// redraws them when the window comes back: AppKit redraws views, not Metal layers, and
+    /// a pane only renders when its grid or focus changes. A translucent pane then shows
+    /// straight through to the desktop until a click moves focus. So repaint whenever a
+    /// window becomes visible again, and on the system events that end such a period.
+    private func observeRevealForRepaint() {
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let window = note.object as? NSWindow,
+                  window.occlusionState.contains(.visible) else { return }
+            self?.repaintPanes(in: [window])
+        }
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.screensDidWakeNotification, NSWorkspace.didWakeNotification,
+                     NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                self?.repaintPanes(in: NSApp.windows)
+            }
+        }
+        // Unlocking and leaving the screen saver have no AppKit notification.
+        for name in ["com.apple.screenIsUnlocked", "com.apple.screensaver.didstop"] {
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name(name), object: nil, queue: .main
+            ) { [weak self] _ in self?.repaintPanes(in: NSApp.windows) }
+        }
+    }
+
+    /// Repaint every pane attached to `windows` now, and once more shortly after: right as
+    /// the screen returns a drawable can still be unavailable, and that first attempt then
+    /// draws nothing.
+    private func repaintPanes(in windows: [NSWindow]) {
+        func repaint() {
+            func walk(_ view: NSView) {
+                if let tree = view as? PaneTreeView { tree.repaintAllLeaves(); return }
+                view.subviews.forEach(walk)
+            }
+            for window in windows where window.isVisible {
+                if let content = window.contentView { walk(content) }
+            }
+        }
+        repaint()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { repaint() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
