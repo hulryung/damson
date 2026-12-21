@@ -26,7 +26,22 @@ final class SettingsCatalogTests: XCTestCase {
     }
 
     func testSectionsKeepDisplayOrder() {
-        XCTAssertEqual(SettingsCatalog.sections(of: .panes), ["Active Pane", "Inactive Windows", "Dividers"])
+        XCTAssertEqual(SettingsCatalog.sections(of: .panes), ["Behavior", "Active Pane", "Inactive Windows", "Dividers"])
+    }
+
+    func testPaneBehaviorAndAgentStatus() {
+        let focus = item("damson.focusFollowsMouse")
+        let splits = item("damson.evenSplits")
+        for setting in [focus, splits] {
+            XCTAssertEqual(setting.page, .panes)
+            XCTAssertEqual(setting.section, "Behavior")
+        }
+        XCTAssertEqual(focus.defaultValue, .bool(false))
+        XCTAssertEqual(splits.defaultValue, .bool(true))
+        let badges = item("damson.showAgentBadges")
+        XCTAssertEqual(badges.page, .agents)
+        XCTAssertEqual(badges.section, "Status")
+        XCTAssertEqual(badges.defaultValue, .bool(false))
     }
 
     // MARK: Search

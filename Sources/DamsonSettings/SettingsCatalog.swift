@@ -105,12 +105,6 @@ public enum SettingsCatalog {
                     keywords: ["scroller", "스크롤바"]),
         SettingItem("damson.tabTransition", "Tab transition", .window, "Window", .string("slide"),
                     keywords: ["animation", "switch", "탭", "전환"]),
-        SettingItem("damson.focusFollowsMouse", "Focus follows mouse", .window, "Window", .bool(true),
-                    keywords: ["hover", "pointer", "pane", "포커스", "마우스"]),
-        SettingItem("damson.showAgentBadges", "Show agent status badges", .window, "Window", .bool(false),
-                    keywords: ["claude", "agent", "pill", "idle", "busy", "배지", "에이전트", "상태"]),
-        SettingItem("damson.evenSplits", "Even splits", .window, "Window", .bool(true),
-                    keywords: ["split", "equal", "pane", "분할"]),
         SettingItem("damson.newTabDirectory", "New tab directory", .window, "Window", .string("home"),
                     keywords: ["cwd", "folder", "working directory", "디렉터리", "폴더"]),
         SettingItem("damson.paddingH", "Horizontal padding", .window, "Padding", .double(4),
@@ -130,6 +124,10 @@ public enum SettingsCatalog {
                     "Quick Terminal", .data, keywords: ["hotkey", "global", "단축키"]),
 
         // Panes
+        SettingItem("damson.focusFollowsMouse", "Focus follows mouse", .panes, "Behavior", .bool(false),
+                    keywords: ["hover", "pointer", "pane", "포커스", "마우스"]),
+        SettingItem("damson.evenSplits", "Even splits", .panes, "Behavior", .bool(true),
+                    keywords: ["split", "equal", "pane", "분할"]),
         SettingItem("damson.activePaneIndicator", "Active pane indicator", .panes, "Active Pane",
                     .string("accentBorder"), keywords: ["focus", "highlight", "split", "활성", "패인"]),
         SettingItem("damson.paneDimStrength", "Dim strength", .panes, "Active Pane", .double(0.4),
@@ -192,6 +190,8 @@ public enum SettingsCatalog {
                     keywords: ["hotkey", "keybinding", "rebind", "단축키"]),
 
         // Agents
+        SettingItem("damson.showAgentBadges", "Show agent status badges", .agents, "Status", .bool(false),
+                    keywords: ["claude", "codex", "antigravity", "pane", "agent", "pill", "idle", "busy", "배지", "에이전트", "상태"]),
         SettingItem("damson.orchestration.agentCommand", "Agent command", .agents, "Agent",
                     .string("claude"), keywords: ["codex", "crew", "에이전트"]),
         SettingItem("damson.orchestration.skipPermissions", "Skip permission prompts", .agents,

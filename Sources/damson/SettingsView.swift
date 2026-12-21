@@ -38,7 +38,7 @@ struct DamsonSettingsView: View {
     @State private var previewWindowInactive = false
     @StateObject private var model = SettingsModel()
     @State private var confirmResetAll = false
-    @AppStorage("damson.focusFollowsMouse") private var focusFollowsMouse: Bool = true
+    @AppStorage("damson.focusFollowsMouse") private var focusFollowsMouse: Bool = false
     @AppStorage("damson.showAgentBadges") private var showAgentBadges: Bool = false
     @AppStorage("damson.evenSplits") private var evenSplits: Bool = true
     @AppStorage("damson.newTabDirectory") private var newTabDirRaw: String = NewTabDirectory.home.rawValue
@@ -269,15 +269,6 @@ struct DamsonSettingsView: View {
                     }
                 }
                 .setting("damson.tabTransition")
-                Toggle("Focus follows mouse", isOn: $focusFollowsMouse)
-                    .setting("damson.focusFollowsMouse")
-                caption("When on (default), the pane under the mouse cursor activates without a click. Only meaningful in split windows.")
-                Toggle("Show agent status badges", isOn: $showAgentBadges)
-                    .setting("damson.showAgentBadges")
-                caption("When on, a pane running an agent (Claude Code, or Codex and Antigravity once their status hooks are installed under Agents) shows a small status badge in its top-right corner (● working, ❯ running a command, ○ idle, ? waiting for you). Off by default. A tab whose agent is waiting for you is marked either way.")
-                Toggle("Even splits", isOn: $evenSplits)
-                    .setting("damson.evenSplits")
-                caption("When on (default), splitting (⌘D / ⌘⇧D) or closing (⌘W) a pane evens out every pane left in the same row or column — a third split gives ⅓ · ⅓ · ⅓. When off, a split just halves the active pane (½ · ¼ · ¼) and a close hands all of its space to the neighbor.")
                 Picker("New Tab Directory", selection: $newTabDirRaw) {
                     ForEach(NewTabDirectory.allCases, id: \.rawValue) { policy in
                         Text(policy.displayName).tag(policy.rawValue)
@@ -538,6 +529,13 @@ struct DamsonSettingsView: View {
                 if let message = toolMessage ?? skillMessage {
                     Text(message).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
                 }
+            }
+
+            SettingsSection(.agents, "Status") {
+                Toggle("Show agent status badges", isOn: $showAgentBadges)
+                    .setting("damson.showAgentBadges")
+                caption("Show a badge in the top-right corner of each agent pane (● working, ❯ running a command, "
+                        + "○ idle, ? waiting for you). Off by default. Tabs still indicate when an agent needs your input.")
             }
 
             SettingsSection(.agents, "Agent") {
@@ -801,12 +799,22 @@ struct DamsonSettingsView: View {
         return "Version \(short) (\(build))"
     }
 
-    // MARK: - Panes (active-pane indicator, inactive-window dim, dividers)
+    // MARK: - Panes (behavior, active-pane indicator, inactive-window dim, dividers)
 
     private var paneMode: PaneIndicatorMode { PaneIndicatorMode(rawValue: activePaneRaw) ?? .accentBorder }
 
     private var panesPage: some View {
         Form {
+            SettingsSection(.panes, "Behavior") {
+                Toggle("Focus follows mouse", isOn: $focusFollowsMouse)
+                    .setting("damson.focusFollowsMouse")
+                caption("Move the pointer into a pane to focus it without clicking. Off by default.")
+
+                Toggle("Even splits", isOn: $evenSplits)
+                    .setting("damson.evenSplits")
+                caption("By default, splitting or closing a pane resizes all panes in the same row or column equally. "
+                        + "When off, splitting halves the active pane and closing gives its space to a neighbor.")
+            }
             SettingsSection(.panes, "Active Pane") {
                 Picker("Indicator", selection: $activePaneRaw) {
                     ForEach(ActivePaneIndicator.allCases, id: \.rawValue) { style in
