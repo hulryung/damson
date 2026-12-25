@@ -185,6 +185,15 @@ struct DamsonSettingsView: View {
             .fixedSize(horizontal: false, vertical: true)   // wrap; the Font section truncated these
     }
 
+    /// Shown under a setting only while its current value costs noticeably more GPU or CPU.
+    @ViewBuilder private func costNote(_ text: String?) -> some View {
+        if let text {
+            Label(text, systemImage: "gauge.medium")
+                .font(.caption).foregroundColor(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private var fontChoice: Binding<FontChoice> {
         Binding(
             get: { FontChoice(fixed: fontFamily, usesText: proportionalText, text: proportionalFontFamily) },
@@ -249,6 +258,7 @@ struct DamsonSettingsView: View {
                 Toggle("Proportional text", isOn: $proportionalText)
                     .setting("damson.proportionalText")
                 caption("Draw prose in the proportional font below. Borders, rules, icons and the start of each column stay in the fixed-width font. Columns separated by a single space can drift; switch it off from the View menu when you need every column exact.")
+                costNote(SettingCost.proportionalText(on: proportionalText))
                 Picker("Proportional font", selection: $proportionalFontFamily) {
                     Text("System Font").tag("")
                     Divider()
@@ -261,6 +271,7 @@ struct DamsonSettingsView: View {
                 Toggle("Ligatures", isOn: $ligatures)
                     .setting("damson.ligatures")
                 caption("Programming ligatures like => != -> ===. Shown only when the font supports them (Fira Code, JetBrains Mono, D2CodingLigature, etc.), and not while proportional text is on.")
+                costNote(SettingCost.ligatures(on: ligatures, proportionalText: proportionalText))
                 Toggle("Ambiguous-width symbols as double width", isOn: $ambiguousWide)
                     .setting("damson.ambiguousWide")
                 caption("Give circled numbers/letters (\u{2460}\u{2461}\u{24B6}), \u{203B}, \u{2605} and similar CJK-font full-width symbols two cells so they show at their designed size, even in runs. Apps that assume one cell (most TUIs) may misalign columns; existing lines re-render on new output.")
@@ -344,7 +355,7 @@ struct DamsonSettingsView: View {
                           label: "\(Int(backgroundBlurRadius.rounded()))")
                     .disabled(backgroundOpacity >= 1.0 || !backgroundBlur)
                     .setting("damson.backgroundBlurRadius")
-                caption("Lowering the background opacity lets what's behind the window show through. Blur softens that backdrop; a higher amount hides more of it (no effect at 100% opacity).")
+                caption("Lowering the background opacity lets what's behind the window show through. Blur softens that backdrop; a higher amount hides more of it (no effect at 100% opacity). 100% opacity uses the least GPU while output is streaming; when nothing changes there is no difference.")
             }
             SettingsSection(.window, "Quick Terminal") {
                 Toggle("Global quick-terminal shortcut", isOn: $quickTerminalEnabled)
@@ -370,7 +381,8 @@ struct DamsonSettingsView: View {
                           label: "\(Int((screenEffectIntensity * 100).rounded()))%")
                     .disabled(screenEffectRaw == ScreenEffect.none.rawValue)
                     .setting("damson.screenEffectIntensity")
-                caption("An effect applied across the whole screen — CRT, phosphor, bloom, and more (static — no extra cost when idle).")
+                caption("An effect applied across the whole screen — CRT, phosphor, bloom, and more. Rain, snow and underwater keep moving; the others are still.")
+                costNote(SettingCost.screenEffect(ScreenEffect(rawValue: screenEffectRaw) ?? .none))
             }
             SettingsSection(.effects, "Text Animation") {
                 Picker("On Type (appear)", selection: $glyphAppearRaw) {
@@ -386,6 +398,8 @@ struct DamsonSettingsView: View {
                 }
                 .setting("damson.glyphDisappear")
                 caption("A short animation played when glyphs appear or are erased near the cursor. Applies only to typing and deleting (excludes scrolling and bulk output).")
+                costNote(SettingCost.textAnimation(appear: GlyphAnimStyle(rawValue: glyphAppearRaw) ?? .none,
+                                                   disappear: GlyphAnimStyle(rawValue: glyphDisappearRaw) ?? .none))
             }
         }
         .formStyle(.grouped)
@@ -430,6 +444,8 @@ struct DamsonSettingsView: View {
                         + "a second, drawn on the GPU — and \"with trail\" leaves a fading smear "
                         + "along the way. Output that scrolls the screen still moves it instantly; "
                         + "only moves within the screen slide.")
+                costNote(SettingCost.cursorMotion(CursorMotionStyle(rawValue: cursorMotionRaw) ?? .none,
+                                                  motionEnabled: animations && Motion.enabled))
                 Toggle("Animations", isOn: $animations)
                     .setting("damson.animations")
             }
