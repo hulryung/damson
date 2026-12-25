@@ -167,7 +167,7 @@ struct AppAction {
     enum ID: String, CaseIterable {
         case commandPalette, settings, newWindow, newTab, closeTab, closeWindow
         case copy, paste, selectAll, copyLastCommandOutput, find, findNext, findPrevious
-        case zoomIn, zoomOut, resetZoom, toggleFullScreen, togglePerfHUD, toggleAppleHUD
+        case zoomIn, zoomOut, resetZoom, toggleProportionalText, toggleFullScreen, togglePerfHUD, toggleAppleHUD
         case splitHorizontally, splitVertically
         case focusPaneLeft, focusPaneRight, focusPaneDown, focusPaneUp
         case swapPaneLeft, swapPaneRight, swapPaneDown, swapPaneUp
@@ -218,6 +218,7 @@ struct AppAction {
             a(.zoomIn, "Zoom In", "View", .c("=", cmd)),
             a(.zoomOut, "Zoom Out", "View", .c("-", cmd)),
             a(.resetZoom, "Actual Size", "View", .c("0", cmd)),
+            a(.toggleProportionalText, "Proportional Text", "View", .c("t", cmdCtrl)),
             a(.jumpPreviousPrompt, "Jump to Previous Prompt", "View", .s(.up, cmd), view: .jumpPreviousPrompt),
             a(.jumpNextPrompt, "Jump to Next Prompt", "View", .s(.down, cmd), view: .jumpNextPrompt),
             a(.toggleFullScreen, "Toggle Full Screen", "View", .c("f", cmdCtrl)),

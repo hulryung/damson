@@ -79,6 +79,18 @@ enum FontDiscovery {
         allMonospaceFamilies().filter { !isNerdFont($0) }
     }
 
+    /// Families for proportional text: everything that is not fixed-width and has Latin
+    /// letters or Hangul of its own (which leaves out symbol and dingbat faces).
+    static func proportionalFamilies() -> [String] {
+        let fixed = Set(allMonospaceFamilies())
+        return NSFontManager.shared.availableFontFamilies.filter { family in
+            guard !family.hasPrefix("."), !fixed.contains(family),
+                  let font = NSFont(name: family, size: 12) else { return false }
+            let covered = font.coveredCharacterSet
+            return covered.contains("a") || covered.contains("가")
+        }.sorted()
+    }
+
     static func isNerdFont(_ family: String) -> Bool {
         let lower = family.lowercased()
         return lower.contains("nerd font")

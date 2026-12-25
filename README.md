@@ -32,6 +32,7 @@ Damson starts from the opposite end: **it will never support any platform other 
 - **Scrolling feels like a Mac.** ProMotion 120 Hz, per-pixel scrolling, momentum and rubber-banding — the same feel as scrolling a web page in Safari.
 - **Korean input just works.** Type as fast as you like; the first jamo never disappears and compositions never tangle. We tracked down the subtle timing races in the macOS Korean IME and fixed them, and in-progress compositions render right where they belong.
 - **The GPU draws everything.** The Metal renderer handles truecolor, bold/underline/strikethrough/hyperlinks, double-width CJK, and color emoji (including ZWJ sequences and flags). Symbols your font lacks — like ④ — still show up through font fallback.
+- **Proportional text, if you want it.** Turn on *View ▸ Proportional Text* (⌃⌘T) and prose is drawn in a proportional font of your choice, while box borders, rules, icons, and column starts stay on the fixed-width grid. *Settings ▸ Appearance ▸ Compare Fonts…* shows every combination side by side. Programs still see an ordinary terminal; only the drawing changes.
 - **The fundamentals of an all-day tool.** Tabs and split panes (split, rearrange, switch), a settings UI, session restore that brings everything back when you relaunch, Sparkle auto-updates, and a `damson-cli` for scripted control.
 
 Right-click inside a terminal for copy/paste, select all, copy last command output

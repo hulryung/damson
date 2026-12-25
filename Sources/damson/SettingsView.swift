@@ -21,6 +21,8 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.animations") private var animations: Bool = true
     @AppStorage("damson.cursorShape") private var cursorShapeRaw: String = Grid.CursorShape.block.rawValue
     @AppStorage("damson.cursorMotion") private var cursorMotionRaw: String = CursorMotionStyle.none.rawValue
+    @AppStorage("damson.proportionalText") private var proportionalText: Bool = false
+    @AppStorage("damson.proportionalFontFamily") private var proportionalFontFamily: String = ""
     @AppStorage("damson.ligatures") private var ligatures: Bool = false
     @AppStorage("damson.ambiguousWide") private var ambiguousWide: Bool = false
     @AppStorage("damson.showScrollbar") private var showScrollbar: Bool = false
@@ -38,6 +40,7 @@ struct DamsonSettingsView: View {
     @State private var previewWindowInactive = false
     @StateObject private var model = SettingsModel()
     @State private var confirmResetAll = false
+    @State private var comparingFonts = false
     @AppStorage("damson.focusFollowsMouse") private var focusFollowsMouse: Bool = false
     @AppStorage("damson.showAgentBadges") private var showAgentBadges: Bool = false
     @AppStorage("damson.evenSplits") private var evenSplits: Bool = true
@@ -96,6 +99,7 @@ struct DamsonSettingsView: View {
 
     private let nerdFonts = FontDiscovery.nerdFontFamilies()
     private let regularFonts = FontDiscovery.regularMonospaceFamilies()
+    private let proportionalFonts = FontDiscovery.proportionalFamilies()
 
     var body: some View {
         NavigationSplitView {
@@ -124,6 +128,8 @@ struct DamsonSettingsView: View {
         .onChange(of: animations) { _ in postChanged() }
         .onChange(of: cursorShapeRaw) { _ in postChanged() }
         .onChange(of: cursorMotionRaw) { _ in postChanged() }
+        .onChange(of: proportionalText) { _ in postChanged() }
+        .onChange(of: proportionalFontFamily) { _ in postChanged() }
         .onChange(of: ligatures) { _ in postChanged() }
         .onChange(of: ambiguousWide) { _ in postChanged() }
         .onChange(of: showScrollbar) { _ in postChanged() }
@@ -176,10 +182,46 @@ struct DamsonSettingsView: View {
 
     private func caption(_ text: String) -> some View {
         Text(text).font(.caption).foregroundColor(.secondary)
+            .fixedSize(horizontal: false, vertical: true)   // wrap; the Font section truncated these
+    }
+
+    private var fontChoice: Binding<FontChoice> {
+        Binding(
+            get: { FontChoice(fixed: fontFamily, usesText: proportionalText, text: proportionalFontFamily) },
+            set: {
+                // Only what changed: writing the family back would pin a default the app picks.
+                if fontFamily != $0.fixed { fontFamily = $0.fixed }
+                if proportionalText != $0.usesText { proportionalText = $0.usesText }
+                if proportionalFontFamily != $0.text { proportionalFontFamily = $0.text }
+            })
+    }
+
+    private var selectedTheme: DamsonTheme {
+        themeName == DamsonTheme.customName ? CustomTheme.load().toTheme()
+            : DamsonTheme.preset(named: themeName) ?? .initial
     }
 
     private var appearancePage: some View {
         Form {
+            // Above the controls, so it stays in view while they change. A section of its own
+            // because among the Font rows, Form gave it a one-line row and it lay over the
+            // rows below.
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    FontPreview(choice: fontChoice.wrappedValue, size: fontSize,
+                                theme: selectedTheme, ligatures: ligatures)
+                    HStack {
+                        caption("Drawn exactly as a pane would be.")
+                        Spacer()
+                        Button("Compare Fonts…") { comparingFonts = true }
+                    }
+                }
+                .sheet(isPresented: $comparingFonts) {
+                    FontComparison(choice: fontChoice, fixedFonts: nerdFonts + regularFonts,
+                                   textFonts: proportionalFonts, theme: selectedTheme,
+                                   ligatures: ligatures)
+                }
+            }
             SettingsSection(.appearance, "Font") {
                 HStack {
                     Text("Size")
@@ -204,17 +246,21 @@ struct DamsonSettingsView: View {
                     }
                 }
                 .setting("damson.fontFamily")
-                // Preview — a glyph sample in the selected font (includes powerline separators, icons, etc.).
-                HStack {
-                    Text("Preview")
-                    Spacer()
-                    Text("123 abc ❯  ")
-                        .font(.custom(fontFamily, size: CGFloat(fontSize)))
-                        .frame(width: 220, alignment: .leading)
+                Toggle("Proportional text", isOn: $proportionalText)
+                    .setting("damson.proportionalText")
+                caption("Draw prose in a proportional font. Borders, rules, icons and the start of each column stay on the grid of the font above. Columns separated by a single space can drift; switch it off from the View menu when you need every column exact.")
+                Picker("Text font", selection: $proportionalFontFamily) {
+                    Text("System Font").tag("")
+                    Divider()
+                    ForEach(proportionalFonts, id: \.self) { f in
+                        Text(f).tag(f)
+                    }
                 }
+                .disabled(!proportionalText)
+                .setting("damson.proportionalFontFamily")
                 Toggle("Ligatures", isOn: $ligatures)
                     .setting("damson.ligatures")
-                caption("Programming ligatures like => != -> ===. Shown only when the font supports them (Fira Code, JetBrains Mono, D2CodingLigature, etc.).")
+                caption("Programming ligatures like => != -> ===. Shown only when the font supports them (Fira Code, JetBrains Mono, D2CodingLigature, etc.), and not while proportional text is on.")
                 Toggle("Ambiguous-width symbols as double width", isOn: $ambiguousWide)
                     .setting("damson.ambiguousWide")
                 caption("Give circled numbers/letters (\u{2460}\u{2461}\u{24B6}), \u{203B}, \u{2605} and similar CJK-font full-width symbols two cells so they show at their designed size, even in runs. Apps that assume one cell (most TUIs) may misalign columns; existing lines re-render on new output.")
@@ -1187,6 +1233,9 @@ extension DamsonConfig {
             config.imeStyle = style
         }
         config.cursorBlink = d.bool(forKey: "damson.cursorBlink")
+        if d.bool(forKey: "damson.proportionalText") {
+            config.proportionalFontFamily = d.string(forKey: "damson.proportionalFontFamily") ?? ""
+        }
         config.ligatures = d.bool(forKey: "damson.ligatures")
         config.ambiguousWide = d.bool(forKey: "damson.ambiguousWide")
         config.showScrollbar = d.bool(forKey: "damson.showScrollbar")

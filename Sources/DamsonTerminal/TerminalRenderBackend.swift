@@ -216,6 +216,26 @@ public extension TerminalRenderBackend {
 }
 
 extension CellMetrics {
+    /// The cell a font is laid out in: its "M" advance by its line height, the height
+    /// quantised to whole device pixels (see `deviceAlignedHeight`).
+    static func measured(font: NSFont, scale: CGFloat) -> CellMetrics {
+        let width = ("M" as NSString).size(withAttributes: [.font: font]).width
+        return CellMetrics(width: max(width, 1),
+                           height: deviceAlignedHeight(lineHeight(of: font), scale: scale))
+    }
+
+    /// The single-line height text layout actually uses. `defaultLineHeight` can differ
+    /// slightly (typesetter, leading), which over-reports rows.
+    private static func lineHeight(of font: NSFont) -> CGFloat {
+        let lm = NSLayoutManager()
+        let storage = NSTextStorage(string: "M\nM\nM", attributes: [.font: font])
+        storage.addLayoutManager(lm)
+        let container = NSTextContainer(size: NSSize(width: 10000, height: 10000))
+        lm.addTextContainer(container)
+        lm.ensureLayout(for: container)
+        return lm.usedRect(for: container).height / 3.0
+    }
+
     /// A measured row height rounded to whole device pixels.
     ///
     /// Font families do not all measure integral: Menlo does at every size, Sarasa

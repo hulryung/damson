@@ -1384,8 +1384,18 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         spawnWindow()
     }
 
+    /// Between proportional prose and the plain grid, in every window.
+    @objc func toggleProportionalText(_ sender: Any?) {
+        let d = UserDefaults.standard
+        d.set(!d.bool(forKey: "damson.proportionalText"), forKey: "damson.proportionalText")
+        NotificationCenter.default.post(name: .damsonSettingsChanged, object: nil)
+    }
+
     @MainActor
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleProportionalText(_:)) {
+            item.state = UserDefaults.standard.bool(forKey: "damson.proportionalText") ? .on : .off
+        }
         if item.action == #selector(toggleCommandNotifications(_:)) {
             item.state = UserDefaults.standard.bool(forKey: CommandNotifications.enabledKey) ? .on : .off
         }
@@ -1691,6 +1701,8 @@ private func buildViewMenu(into mainMenu: NSMenu) {
     viewMenu.addItem(menuItem("Zoom In", #selector(DamsonSurfaceView.zoomIn(_:)), .zoomIn))
     viewMenu.addItem(menuItem("Zoom Out", #selector(DamsonSurfaceView.zoomOut(_:)), .zoomOut))
     viewMenu.addItem(menuItem("Actual Size", #selector(DamsonSurfaceView.resetZoom(_:)), .resetZoom))
+    viewMenu.addItem(menuItem("Proportional Text",
+                              #selector(DamsonAppDelegate.toggleProportionalText(_:)), .toggleProportionalText))
     viewMenu.addItem(NSMenuItem.separator())
     // ⌘↑ / ⌘↓ — prompt jump. The actual dispatch is handled by DamsonSurfaceView's key hook
     // (matching arrow+⌘); these items are for menu display + click. The store fills in keyEquivalent.

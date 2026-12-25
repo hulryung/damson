@@ -21,6 +21,10 @@ public enum IMECompositionStyle: String, Codable, CaseIterable, Sendable {
 public struct DamsonConfig {
     public var fontFamily: String
     public var fontSize: CGFloat
+    /// Draw prose in this proportional family while borders, rules and columns stay on the
+    /// `fontFamily` grid (see `ProportionalLayout`). Empty = the system font; nil (the
+    /// default) = everything in `fontFamily`.
+    public var proportionalFontFamily: String?
     public var theme: DamsonTheme
     public var scrollbackBytes: Int
     public var scrollbackLines: Int
@@ -100,6 +104,7 @@ public struct DamsonConfig {
     public init(
         fontFamily: String = "Menlo",
         fontSize: CGFloat = 13,
+        proportionalFontFamily: String? = nil,
         theme: DamsonTheme = .initial,
         scrollbackBytes: Int = 10_000_000,
         scrollbackLines: Int = 10_000,
@@ -128,6 +133,7 @@ public struct DamsonConfig {
     ) {
         self.fontFamily = fontFamily
         self.fontSize = fontSize
+        self.proportionalFontFamily = proportionalFontFamily
         self.theme = theme
         self.scrollbackBytes = scrollbackBytes
         self.scrollbackLines = scrollbackLines

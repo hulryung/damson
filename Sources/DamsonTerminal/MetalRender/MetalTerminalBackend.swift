@@ -191,6 +191,54 @@ final class MetalTerminalBackend: TerminalRenderBackend {
     /// Ligature shaper, rebuilt alongside the atlas (same font). Used only when
     /// `config.ligatures` is on.
     private var lineShaper: LineShaper?
+    /// Row placement when prose is drawn proportionally; nil = every row is the plain grid.
+    private var proportional: ProportionalLayout?
+
+    /// Placement of a row as drawn, or nil on the plain grid. While the IME is composing,
+    /// the preedit is laid out as part of the cursor row, so committing it moves nothing.
+    private func rowLayout(_ grid: Grid, unifiedRow row: Int) -> ProportionalLayout.Row? {
+        guard let proportional, row >= 0, row < grid.scrollback.count + grid.rows else { return nil }
+        var cells = cellsForRow(grid: grid, unifiedRow: row)
+        guard !cells.isEmpty else { return nil }
+        if !lastState.markedText.isEmpty, row == grid.scrollback.count + grid.cursorRow {
+            var col = grid.cursorCol
+            for ch in lastState.markedText where col < cells.count {
+                cells[col] = Cell(char: ch, attrs: CellAttrs())
+                col += 1
+                if Cell.isWide(ch), col < cells.count {
+                    cells[col] = .continuation(attrs: CellAttrs())
+                    col += 1
+                }
+            }
+        }
+        return proportional.row(cells)
+    }
+
+    /// Unsnapped view x of a column's left edge.
+    private func columnX(_ col: Int, _ layout: ProportionalLayout.Row?) -> CGFloat {
+        inset.width + (layout?.x(col) ?? CGFloat(col) * metrics.width)
+    }
+
+    /// Quads for the proportional glyphs of one character.
+    private func textInstances(_ glyphs: [ProportionalLayout.Glyph], y0: Float, y1: Float,
+                               color: SIMD4<Float>) -> [GlyphInstance] {
+        guard let atlas, let proportional else { return [] }
+        let scale = max(metalView.metalLayer.contentsScale, 1)
+        return glyphs.compactMap { g in
+            let phases = CGFloat(GlyphRasterizer.textPhases)
+            let penPx = (inset.width + g.x) * scale
+            // Condensed quads are resampled anyway, so a phase would buy nothing.
+            let steps = g.wide || g.scaleX < 1 ? penPx.rounded() * phases : (penPx * phases).rounded()
+            let whole = (steps / phases).rounded(.down)
+            let phase = Int(steps - whole * phases)
+            guard let r = atlas.region(forText: g.id, font: proportional.fonts[g.font],
+                                       fontIndex: g.font, phase: phase) else { return nil }
+            let x = (whole + CGFloat(r.left) * g.scaleX) / scale
+            return GlyphInstance(origin: SIMD2<Float>(Float(x), y0),
+                                 size: SIMD2<Float>(Float(CGFloat(r.width) * g.scaleX / scale), y1 - y0),
+                                 uvOrigin: r.uv.origin, uvSize: r.uv.size, color: color)
+        }
+    }
 
     /// Whether an oversized glyph at `col` (spanning `wcells`) may draw at its natural
     /// size into the cell after it. The rule kitty, WezTerm and Ghostty share: the next
@@ -222,11 +270,21 @@ final class MetalTerminalBackend: TerminalRenderBackend {
     private func ensureAtlas() {
         let scale = metalView.metalLayer.contentsScale
         let sig = "\(renderFont.fontName)|\(renderFont.pointSize)|\(metrics.width)|\(metrics.height)|\(scale)"
-        if sig != atlasSignature || atlas == nil {
+            + "|\(config.proportionalFontFamily ?? "-off-")"
+        // Proportional text packs several sub-pixel variants per glyph, so a long session can
+        // fill the page. Start over rather than leave new characters invisible.
+        let overflowed = proportional != nil && atlas?.isFull == true
+        if overflowed { frameCache = nil }
+        if sig != atlasSignature || atlas == nil || overflowed {
             atlas = GlyphAtlas(device: md.device, font: renderFont,
                                cellW: metrics.width, cellH: metrics.height, scale: scale)
             let bold = NSFontManager.shared.convert(renderFont, toHaveTrait: .boldFontMask)
             lineShaper = LineShaper(baseFont: renderFont, boldFont: bold)
+            // Sized from the render font, so it follows the zoom. Rebuilt with the atlas
+            // because the atlas keys text glyphs by this layout's font indices.
+            proportional = config.proportionalFontFamily.map {
+                ProportionalLayout(family: $0, size: renderFont.pointSize, cellW: metrics.width)
+            }
             atlasSignature = sig
         }
     }
@@ -761,7 +819,8 @@ final class MetalTerminalBackend: TerminalRenderBackend {
             // per-char glyphs across each shapable run (bg/overlays stay per-cell).
             var shapedByStart: [Int: LineShaper.ShapedGlyph] = [:]
             var shapedCovered: Set<Int> = []
-            if config.ligatures, let shaper = lineShaper {
+            let layout = rowLayout(grid, unifiedRow: row)
+            if config.ligatures, layout == nil, let shaper = lineShaper {
                 for sg in shaper.shape(in: cells) {
                     shapedByStart[sg.startCol] = sg
                     for c in sg.startCol..<(sg.startCol + sg.cellSpan) { shapedCovered.insert(c) }
@@ -776,8 +835,8 @@ final class MetalTerminalBackend: TerminalRenderBackend {
                 // Pixel-snap cell edges so adjacent cells share the exact same
                 // boundary — kills the sub-pixel dark seam between powerline /
                 // background fills caused by fractional cell width.
-                let x0 = snap(inset.width + CGFloat(col) * metrics.width)
-                let x1 = snap(inset.width + CGFloat(col + wcells) * metrics.width)
+                let x0 = snap(columnX(col, layout))
+                let x1 = snap(columnX(col + wcells, layout))
                 // Snap the content position (adjacent rows share the same snap input
                 // → no seam) and take it against the pixel-rounded scroll offset, so
                 // the drawn edge lands on a device pixel too — see `drawScrollY`.
@@ -792,7 +851,16 @@ final class MetalTerminalBackend: TerminalRenderBackend {
                 }
                 let fgRGBAColor = fgRGBA(cell: cell, col: col, sel: sel, finds: finds,
                                          activeFind: activeFind, hover: hover, isCursor: false)
-                if shapedCovered.contains(col) {
+                if let layout, layout.isText[col] {
+                    for inst in textInstances(layout.glyphs[col] ?? [], y0: Float(y0), y1: Float(y1),
+                                              color: fgRGBAColor) {
+                        if config.glyphAppear != .none, let p = appearProgress(row: row, col: col) {
+                            glyphs.append(config.glyphAppear.apply(to: inst, appearing: true, p: p))
+                        } else {
+                            glyphs.append(inst)
+                        }
+                    }
+                } else if shapedCovered.contains(col) {
                     // A shaped run owns this cell. Draw the shaped glyph id at its
                     // start column (spanning cellSpan), nothing for trailing cells.
                     // The bitmap is padded by `ligaturePadCells` on each side (so
@@ -815,10 +883,12 @@ final class MetalTerminalBackend: TerminalRenderBackend {
                     // when `mayOverflowRight` grants it; otherwise swap to the shrink-
                     // fitted variant. The quad stays anchored at the glyph's own cell.
                     let gOrigin = origin
-                    var gSize = size
+                    // A slot stretched to meet its neighbour must not stretch the symbol.
+                    var gSize = layout == nil ? size
+                        : SIMD2<Float>(Float(snap(columnX(col, layout) + CGFloat(wcells) * metrics.width) - x0), size.y)
                     if region.overflowCells > 0 {
                         if Self.mayOverflowRight(cells, col: col, wcells: wcells) {
-                            let gx1 = snap(inset.width + (CGFloat(col + wcells) + region.overflowCells) * metrics.width)
+                            let gx1 = snap(columnX(col, layout) + (CGFloat(wcells) + region.overflowCells) * metrics.width)
                             gSize = SIMD2<Float>(Float(CGFloat(gx1) - CGFloat(gOrigin.x)), Float(y1 - y0))
                         } else if let fitted = atlas?.region(for: cell.char, bold: cell.attrs.bold,
                                                              wide: wide, fitted: true) {
@@ -872,11 +942,12 @@ final class MetalTerminalBackend: TerminalRenderBackend {
         if imeActive {
             appendIMEComposition(markedText: state.markedText, row: imeRow,
                                  startCol: grid.cursorCol, gridCols: grid.cols,
-                                 map: map, bg: &bg, glyphs: &glyphs, colorGlyphs: &colorGlyphs)
+                                 map: map, layout: rowLayout(grid, unifiedRow: imeRow),
+                                 bg: &bg, glyphs: &glyphs, colorGlyphs: &colorGlyphs)
         }
         // Disappear animation: remember characters no longer in the grid and fade/collapse them as ghosts.
         if config.glyphDisappear != .none, !glyphAnims.isEmpty {
-            appendDisappearingGlyphs(first: first, last: last, glyphs: &glyphs,
+            appendDisappearingGlyphs(grid: grid, first: first, last: last, glyphs: &glyphs,
                                      colorGlyphs: &colorGlyphs)
         }
         // The scrollbar is NOT built here: it fades in and out on its own clock, and these
@@ -886,7 +957,7 @@ final class MetalTerminalBackend: TerminalRenderBackend {
     }
 
     /// Draw ghost glyphs from remembered cells for characters that left the grid, producing the disappear animation.
-    private func appendDisappearingGlyphs(first: Int, last: Int,
+    private func appendDisappearingGlyphs(grid: Grid, first: Int, last: Int,
                                           glyphs: inout [GlyphInstance],
                                           colorGlyphs: inout [GlyphInstance]) {
         let now = CACurrentMediaTime()
@@ -896,8 +967,9 @@ final class MetalTerminalBackend: TerminalRenderBackend {
             guard p < 1 else { continue }
             let style = a.style
             let wide = Cell.isWide(a.cell.char)
-            let x0 = snap(inset.width + CGFloat(pos.col) * metrics.width)
-            let x1 = snap(inset.width + CGFloat(pos.col + (wide ? 2 : 1)) * metrics.width)
+            let left = columnX(pos.col, rowLayout(grid, unifiedRow: pos.row))
+            let x0 = snap(left)
+            let x1 = snap(left + CGFloat(wide ? 2 : 1) * metrics.width)
             let y0 = snap(inset.height + CGFloat(pos.row) * metrics.height) - drawScrollY
             let y1 = snap(inset.height + CGFloat(pos.row + 1) * metrics.height) - drawScrollY
             guard let region = atlas?.region(for: a.cell.char, bold: a.cell.attrs.bold, wide: wide)
@@ -965,6 +1037,7 @@ final class MetalTerminalBackend: TerminalRenderBackend {
     /// configured style (underline / background). Mirrors the legacy overlay.
     private func appendIMEComposition(markedText: String, row: Int, startCol: Int,
                                       gridCols: Int, map: CoordinateMap,
+                                      layout: ProportionalLayout.Row?,
                                       bg: inout [BgInstance], glyphs: inout [GlyphInstance],
                                       colorGlyphs: inout [GlyphInstance]) {
         let style = config.imeStyle
@@ -973,8 +1046,9 @@ final class MetalTerminalBackend: TerminalRenderBackend {
             guard col < gridCols else { break }
             let wide = Cell.isWide(ch)
             let w = wide ? 2 : 1
-            let rect = map.cellRectInView(row: row, col: col)
-            let cellWpts = CGFloat(w) * metrics.width
+            var rect = map.cellRectInView(row: row, col: col)
+            rect.origin.x = columnX(col, layout)
+            let cellWpts = columnX(col + w, layout) - rect.origin.x
             let origin = SIMD2<Float>(Float(rect.origin.x), Float(rect.origin.y))
             let size = SIMD2<Float>(Float(cellWpts), Float(rect.height))
 
@@ -992,7 +1066,10 @@ final class MetalTerminalBackend: TerminalRenderBackend {
                 break
             }
 
-            if ch != " ", let region = atlas?.region(for: ch, bold: false, wide: wide) {
+            if let layout, layout.isText[col] {
+                glyphs += textInstances(layout.glyphs[col] ?? [], y0: origin.y,
+                                        y1: origin.y + size.y, color: rgba(fg))
+            } else if ch != " ", let region = atlas?.region(for: ch, bold: false, wide: wide) {
                 let inst = GlyphInstance(origin: origin, size: size,
                                          uvOrigin: region.uv.origin, uvSize: region.uv.size,
                                          color: rgba(fg))
@@ -1067,14 +1144,14 @@ final class MetalTerminalBackend: TerminalRenderBackend {
     /// Returns nil when there's no block cursor to draw (other shapes use the
     /// CALayer overlay; blink-off / IME / hidden / off-screen → nothing).
     private func cursorDrawData(grid: Grid, state: RenderState)
-        -> (bg: BgInstance?, ghosts: [BgInstance], glyph: GlyphInstance?, glyphIsColor: Bool)? {
+        -> (bg: BgInstance?, ghosts: [BgInstance], glyphs: [GlyphInstance], glyphIsColor: Bool)? {
         guard grid.cursorVisible, state.markedText.isEmpty else { return nil }
         if state.cursorBlinkEnabled && !state.cursorBlinkVisible { return nil }
         // The trail is drawn for every shape — the bar and underline keep their CALayer head
         // and get their smear from here — so only the head below is block-only.
         let ghosts = cursorGhosts(grid: grid)
         guard grid.cursorShape == .block else {
-            return ghosts.isEmpty ? nil : (nil, ghosts, nil, false)
+            return ghosts.isEmpty ? nil : (nil, ghosts, [], false)
         }
 
         let row = grid.scrollback.count + grid.cursorRow
@@ -1088,17 +1165,18 @@ final class MetalTerminalBackend: TerminalRenderBackend {
         let moving = cursorMotion.animating
         let drawnRow = moving ? cursorMotion.drawn.row : Double(row)
         let drawnCol = moving ? cursorMotion.drawn.col : Double(col)
-        let x0 = moving ? inset.width + CGFloat(drawnCol) * metrics.width
-                        : snap(inset.width + CGFloat(col) * metrics.width)
-        let x1 = moving ? x0 + CGFloat(wcells) * metrics.width
-                        : snap(inset.width + CGFloat(col + wcells) * metrics.width)
+        let layout = rowLayout(grid, unifiedRow: moving ? Int(drawnRow.rounded()) : row)
+        let left = inset.width + (layout?.x(drawnCol) ?? CGFloat(drawnCol) * metrics.width)
+        let boxW = cursorWidth(grid: grid, wide: wide)
+        let x0 = moving ? left : snap(left)
+        let x1 = moving ? x0 + boxW : snap(left + boxW)
         let y0 = moving ? inset.height + CGFloat(drawnRow) * metrics.height - drawScrollY
                         : snap(inset.height + CGFloat(row) * metrics.height) - drawScrollY
         let y1 = moving ? y0 + metrics.height
                         : snap(inset.height + CGFloat(row + 1) * metrics.height) - drawScrollY
         // Off-screen (scrolled into history) → nothing to draw.
         guard y1 > 0, y0 < metalView.bounds.height else {
-            return ghosts.isEmpty ? nil : (nil, ghosts, nil, false)
+            return ghosts.isEmpty ? nil : (nil, ghosts, [], false)
         }
         let origin = SIMD2<Float>(Float(x0), Float(y0))
         let size = SIMD2<Float>(Float(x1 - x0), Float(y1 - y0))
@@ -1107,10 +1185,14 @@ final class MetalTerminalBackend: TerminalRenderBackend {
         // Mid-flight the box straddles two cells, so there is no one glyph to invert: the
         // destination character would ride along under the cursor, arriving before it does.
         // The box slides bare and the inverted glyph appears when it lands.
-        guard !moving, col < r.count else { return (bg, ghosts, nil, false) }
+        guard !moving, col < r.count else { return (bg, ghosts, [], false) }
         let cell = r[col]
+        if let layout, layout.isText[col] {
+            return (bg, ghosts, textInstances(layout.glyphs[col] ?? [], y0: origin.y, y1: origin.y + size.y,
+                                              color: rgba(config.theme.background)), false)
+        }
         guard cell.char != " ", var region = atlas?.region(for: cell.char, bold: cell.attrs.bold, wide: wide)
-        else { return (bg, ghosts, nil, false) }
+        else { return (bg, ghosts, [], false) }
         let gOrigin = origin
         var gSize = size
         if region.overflowCells > 0 {
@@ -1118,7 +1200,7 @@ final class MetalTerminalBackend: TerminalRenderBackend {
             // when `mayOverflowRight` grants it, else the shrink-fitted variant (so the
             // cursor overlay re-tints exactly the sprite the base frame drew).
             if Self.mayOverflowRight(r, col: col, wcells: wcells) {
-                let gx1 = snap(inset.width + (CGFloat(col + wcells) + region.overflowCells) * metrics.width)
+                let gx1 = snap(columnX(col, layout) + (CGFloat(wcells) + region.overflowCells) * metrics.width)
                 gSize = SIMD2<Float>(Float(CGFloat(gx1) - CGFloat(gOrigin.x)), Float(y1 - y0))
             } else if let fitted = atlas?.region(for: cell.char, bold: cell.attrs.bold,
                                                  wide: wide, fitted: true) {
@@ -1130,7 +1212,21 @@ final class MetalTerminalBackend: TerminalRenderBackend {
         let glyph = GlyphInstance(origin: gOrigin, size: gSize,
                                   uvOrigin: region.uv.origin, uvSize: region.uv.size,
                                   color: rgba(config.theme.background))
-        return (bg, ghosts, glyph, region.isColor)
+        return (bg, ghosts, [glyph], region.isColor)
+    }
+
+    /// Width of the block or underline cursor. In a proportional row it covers the character
+    /// it is on, but stays wide enough to see; on a blank with nothing after it to cover, it
+    /// is a full cell.
+    private func cursorWidth(grid: Grid, wide: Bool) -> CGFloat {
+        let col = grid.cursorCol
+        let full = metrics.width * (wide ? 2 : 1)
+        guard let layout = rowLayout(grid, unifiedRow: grid.scrollback.count + grid.cursorRow),
+              col < layout.isText.count else { return full }
+        let cells = grid.row(grid.cursorRow)
+        if cells[col].char == " ", col + 1 >= cells.count || cells[col + 1].char == " " { return full }
+        // Capped at a cell because the last slot before a border also covers the slack.
+        return min(full, max(layout.x(col + (wide ? 2 : 1)) - layout.x(col), metrics.width * 0.4))
     }
 
     /// The fading copies drawn along the path the cursor is travelling, in the cursor's own
@@ -1152,7 +1248,7 @@ final class MetalTerminalBackend: TerminalRenderBackend {
             // Linear fade from the head backwards; the last ghost is nearly gone, so the
             // smear ends softly instead of stopping at a visible edge.
             let fade = Float(1 - Double(i + 1) / Double(path.count + 1)) * Self.trailPeakAlpha
-            let rect = cursorShapeRect(row: p.row, col: p.col, shape: grid.cursorShape, wide: wide)
+            let rect = cursorShapeRect(grid: grid, row: p.row, col: p.col, shape: grid.cursorShape, wide: wide)
             guard rect.maxY > 0, rect.minY < metalView.bounds.height else { continue }
             out.append(BgInstance(origin: SIMD2<Float>(Float(rect.minX), Float(rect.minY)),
                                   size: SIMD2<Float>(Float(rect.width), Float(rect.height)),
@@ -1167,11 +1263,14 @@ final class MetalTerminalBackend: TerminalRenderBackend {
 
     /// The rect the cursor covers at a (possibly fractional) position, in the shape the grid
     /// asks for. Shared by the trail and the bar/underline overlay so the two cannot drift.
-    func cursorShapeRect(row: Double, col: Double, shape: Grid.CursorShape,
+    func cursorShapeRect(grid: Grid, row: Double, col: Double, shape: Grid.CursorShape,
                          wide: Bool) -> NSRect {
         let cw = max(metrics.width, 1), ch = max(metrics.height, 1)
-        let cell = coordMap().cellRectInView(row: row, col: col)
-        let w = wide ? cw * 2 : cw
+        var cell = coordMap().cellRectInView(row: row, col: col)
+        if let layout = rowLayout(grid, unifiedRow: Int(row.rounded())) {
+            cell.origin.x = inset.width + layout.x(col)
+        }
+        let w = cursorWidth(grid: grid, wide: wide)
         switch shape {
         case .block:
             return NSRect(x: cell.minX, y: cell.minY, width: w, height: ch)
@@ -1368,14 +1467,16 @@ final class MetalTerminalBackend: TerminalRenderBackend {
             enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 1)
         }
 
-        guard var g = cur.glyph,
+        guard !cur.glyphs.isEmpty,
               let tex = cur.glyphIsColor ? atlas?.colorTexture : atlas?.texture else { return }
         enc.setRenderPipelineState(cur.glyphIsColor ? md.colorGlyphPipeline : md.glyphPipeline)
         enc.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-        enc.setVertexBytes(&g, length: MemoryLayout<GlyphInstance>.stride, index: 1)
+        // One glyph, or a few for a base with combining marks: capped to the inline limit.
+        var g = Array(cur.glyphs.prefix(32))
+        enc.setVertexBytes(&g, length: MemoryLayout<GlyphInstance>.stride * g.count, index: 1)
         enc.setFragmentTexture(tex, index: 0)
         enc.setFragmentSamplerState(md.glyphSampler, index: 0)
-        enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: 1)
+        enc.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: g.count)
     }
 
     func cursorOverlay(grid: Grid, config: DamsonConfig, state: RenderState, metrics: CellMetrics) -> CursorOverlay? {
@@ -1403,7 +1504,7 @@ final class MetalTerminalBackend: TerminalRenderBackend {
         let stripInView: NSRect
         switch shape {
         case .underline, .bar:
-            stripInView = cursorShapeRect(row: drawnRow, col: drawnCol, shape: shape, wide: wide)
+            stripInView = cursorShapeRect(grid: grid, row: drawnRow, col: drawnCol, shape: shape, wide: wide)
         case .block:
             return nil
         }
@@ -1417,12 +1518,15 @@ final class MetalTerminalBackend: TerminalRenderBackend {
         let inView = metalView.convert(pointInHost, from: nil)
         let p = coordMap().cell(atViewPoint: inView)
         let maxRow = grid.scrollback.count + grid.rows - 1
-        return GridPos(row: max(0, min(p.row, maxRow)), col: max(0, min(p.col, grid.cols)))
+        let row = max(0, min(p.row, maxRow))
+        let col = rowLayout(grid, unifiedRow: row)?.column(at: inView.x - inset.width) ?? p.col
+        return GridPos(row: row, col: max(0, min(col, grid.cols)))
     }
 
     func cursorScreenRect(grid: Grid, metrics: CellMetrics, window: NSWindow) -> NSRect {
         let row = grid.scrollback.count + grid.cursorRow
-        let cell = coordMap().cellRectInView(row: row, col: grid.cursorCol)
+        var cell = coordMap().cellRectInView(row: row, col: grid.cursorCol)
+        cell.origin.x = columnX(grid.cursorCol, rowLayout(grid, unifiedRow: row))
         let inWindow = metalView.convert(cell, to: nil)
         return window.convertToScreen(inWindow)
     }
@@ -1793,8 +1897,7 @@ final class MetalTerminalBackend: TerminalRenderBackend {
                        intent: .defaultIntent)
     }
 
-    #if DEBUG
-    /// Headless render-parity capture for the smoke test: size the window-less
+    /// Headless render, for settings previews and the render tests: size the window-less
     /// view to `cols`×`rows`, set the grid, and render from the top via the same
     /// offscreen path the live capture uses.
     func renderToCGImage(grid: Grid, config: DamsonConfig, state: RenderState,
@@ -1813,5 +1916,4 @@ final class MetalTerminalBackend: TerminalRenderBackend {
         scroll.jump(to: scrollY)
         return offscreenImage(scale: scale, grid: grid, state: state)
     }
-    #endif
 }

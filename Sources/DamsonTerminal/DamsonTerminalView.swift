@@ -596,19 +596,6 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
         }
     }
 
-    /// Measures the single-line height NSTextView actually uses in layout. More
-    /// accurate than `defaultLineHeight` (it reflects subtle differences in typesetter / leading, etc.).
-    private func measuredLineHeight(font: NSFont) -> CGFloat {
-        let lm = NSLayoutManager()
-        let storage = NSTextStorage(string: "M\nM\nM", attributes: [.font: font])
-        storage.addLayoutManager(lm)
-        let container = NSTextContainer(size: NSSize(width: 10000, height: 10000))
-        lm.addTextContainer(container)
-        lm.ensureLayout(for: container)
-        let height = lm.usedRect(for: container).height
-        return height / 3.0
-    }
-
     public override func viewDidEndLiveResize() {
         super.viewDidEndLiveResize()
         // Report the final size after a live resize ends (a safety net — layout()
@@ -621,22 +608,9 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
     /// derived from the render font so metrics and render never diverge.
     private func measuredCellSize() -> (w: CGFloat, h: CGFloat) {
         let font = backend.renderFont
-        let glyphSize = ("M" as NSString).size(withAttributes: [.font: font])
-        // NSLayoutManager().defaultLineHeight can differ slightly from the line
-        // height NSTextView actually uses, causing rows to be over-reported. Measure from the actual layout result.
-        //
-        // Then quantise that height to WHOLE DEVICE PIXELS. Most families measure
-        // integral already (Menlo is at every size), but plenty don't — Sarasa Mono K
-        // at 14pt measures 17.980103pt, i.e. 35.96px at 2×. A fractional row height
-        // puts consecutive rows on alternating pixel boundaries, so the renderer draws
-        // one row's cell 36px tall and the next one's 35px: a box rule's ~1px stroke
-        // lands differently from row to row, and as a TUI's output scrolls the same
-        // rule crosses both — it visibly thins and thickens, reading as parts of the
-        // box flickering away. One whole pixel per row also makes every followed-TUI
-        // rest position (`scrollback.count * cellH + inset`) a whole number of pixels.
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-        let cellH = CellMetrics.deviceAlignedHeight(measuredLineHeight(font: font), scale: scale)
-        return (max(glyphSize.width, 1), cellH)
+        let m = CellMetrics.measured(font: font, scale: scale)
+        return (m.width, m.height)
     }
 
     /// The drawable terminal area in points (insets/scroller/tab-bar accounted) —

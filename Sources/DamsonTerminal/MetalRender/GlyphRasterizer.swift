@@ -516,6 +516,49 @@ final class GlyphRasterizer {
         return Bitmap(bytes: data, width: pw, height: ph)
     }
 
+    /// Quarter-pixel pen offsets a proportional glyph is rasterized at, so letter spacing
+    /// stays even when advances are not whole pixels.
+    static let textPhases = 4
+
+    /// Rasterize one glyph of proportional text into a bitmap as wide as its ink and as tall
+    /// as the cell, on the same baseline as the fixed-width text beside it. `left` is where
+    /// the bitmap starts relative to the pen, in device pixels.
+    func rasterText(_ glyph: CGGlyph, font f: NSFont, phase: Int) -> (bitmap: Bitmap, left: Int)? {
+        let ctFont = f as CTFont
+        var g = glyph
+        var box = CGRect.zero
+        CTFontGetBoundingRectsForGlyphs(ctFont, .horizontal, &g, &box, 1)
+        guard !box.isNull, box.width > 0 else { return nil }
+        let shift = CGFloat(phase) / CGFloat(Self.textPhases)
+        // One spare pixel per side for the antialiasing fringe.
+        let left = Int(floor(box.minX * scale + shift)) - 1
+        let pw = Int(ceil(box.maxX * scale + shift)) + 1 - left
+        let ph = Int(ceil(cellH * scale))
+        guard pw > 0, ph > 0 else { return nil }
+
+        var data = [UInt8](repeating: 0, count: pw * ph)
+        let ok = data.withUnsafeMutableBytes { raw -> Bool in
+            guard let ctx = CGContext(
+                data: raw.baseAddress, width: pw, height: ph, bitsPerComponent: 8,
+                bytesPerRow: pw, space: gray, bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ) else { return false }
+            ctx.setShouldAntialias(true)
+            ctx.setAllowsAntialiasing(true)
+            ctx.setShouldSmoothFonts(false)
+            ctx.setAllowsFontSubpixelPositioning(true)
+            ctx.setShouldSubpixelPositionFonts(true)
+            ctx.setAllowsFontSubpixelQuantization(false)
+            ctx.setShouldSubpixelQuantizeFonts(false)
+            ctx.scaleBy(x: scale, y: scale)
+            ctx.setFillColor(CGColor(gray: 1.0, alpha: 1.0))
+            var pos = CGPoint(x: (shift - CGFloat(left)) / scale, y: cellH - baseline)
+            CTFontDrawGlyphs(ctFont, &g, &pos, 1, ctx)
+            return true
+        }
+        guard ok, data.contains(where: { $0 != 0 }) else { return nil }
+        return (Bitmap(bytes: data, width: pw, height: ph), left)
+    }
+
     /// Rasterize `ch` with `f`, or nil if `f`'s own cmap lacks the glyph (a direct
     /// per-font query — `NSFont.cascadeList` is intentionally not consulted).
     ///

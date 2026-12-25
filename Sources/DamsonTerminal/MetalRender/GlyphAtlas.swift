@@ -34,6 +34,8 @@ final class GlyphAtlas {
     private var cursorX = 0
     private var cursorY = 0
     private var full = false
+    /// The text page ran out of room; glyphs not already packed draw nothing.
+    var isFull: Bool { full }
 
     private let colorSide = 1024
     private var colorCursorX = 0
@@ -52,6 +54,16 @@ final class GlyphAtlas {
         /// A shaped ligature glyph (by glyph id), spanning `span` cells.
         case glyph(UInt16, bold: Bool, span: Int)
     }
+
+    /// A packed proportional glyph: ink-sized, so it carries its own placement.
+    struct TextRegion {
+        var uv: GlyphInstanceUV
+        /// Bitmap start relative to the pen, and bitmap width, in device pixels.
+        var left: Int
+        var width: Int
+    }
+    private struct TextKey: Hashable { let glyph: CGGlyph; let font: Int; let phase: Int }
+    private var textRegions: [TextKey: TextRegion?] = [:]
 
     struct GlyphInstanceUV {
         var origin: SIMD2<Float>
@@ -102,6 +114,18 @@ final class GlyphAtlas {
         }
         let region = Region(uv: uv, isColor: false)
         regions[key] = .some(region)
+        return region
+    }
+
+    /// Region for a glyph of proportional text. `fontIndex` identifies `font` for the life
+    /// of this atlas (`ProportionalLayout.fonts`). nil = blank.
+    func region(forText glyph: CGGlyph, font: NSFont, fontIndex: Int, phase: Int) -> TextRegion? {
+        let key = TextKey(glyph: glyph, font: fontIndex, phase: phase)
+        if let cached = textRegions[key] { return cached }
+        let region = rasterizer.rasterText(glyph, font: font, phase: phase).flatMap { r in
+            packMask(r.bitmap).map { TextRegion(uv: $0, left: r.left, width: r.bitmap.width) }
+        }
+        textRegions[key] = .some(region)
         return region
     }
 
