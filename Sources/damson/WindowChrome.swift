@@ -12,6 +12,13 @@ enum WindowChrome {
     static let defaultBlurRadius = 8.0
     static let blurRadiusRange = 1.0...40.0
 
+    /// The window color behind a translucent terminal: invisible, but deliberately not
+    /// `.clear`. With a fully clear window the window server derives the shadow from the
+    /// content's alpha and redoes it for every presented frame, which on a large window
+    /// costs over ten times the GPU power of the drawing itself. Any non-zero alpha gives
+    /// the window a fixed shape, so the shadow is computed once.
+    static let translucentBackground = NSColor(white: 0, alpha: 0.001)
+
     /// Reads the current settings from UserDefaults and applies them.
     static func applyFromDefaults(to window: NSWindow) {
         let d = UserDefaults.standard
@@ -25,7 +32,7 @@ enum WindowChrome {
     static func apply(to window: NSWindow, opacity: CGFloat, blur: Bool, radius: Double) {
         let translucent = opacity < 1.0
         window.isOpaque = !translucent
-        window.backgroundColor = translucent ? .clear : .windowBackgroundColor
+        window.backgroundColor = translucent ? translucentBackground : .windowBackgroundColor
 
         let clamped = min(max(radius, blurRadiusRange.lowerBound), blurRadiusRange.upperBound)
         let wanted = translucent && blur ? clamped : 0
