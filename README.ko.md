@@ -24,6 +24,8 @@ brew install --cask hulryung/tap/damson
 
 **Claude Code를 여러 탭에서 돌릴 때** 어느 탭이 내 답을 기다리는지 일일이 찾아다닐 필요가 없습니다. **Tools → Agent Activity**에서 응답을 기다리는 작업을 맨 위에 보여줍니다. 항목을 선택하고 Return을 누르면 해당 화면으로 이동합니다. Claude Code와 Codex 연동은 **Settings → Agents → Setup**에서 시작하세요.
 
+**에이전트가 쓴 Markdown 문서를 읽을 때** 출력에 나온 `.md` 경로를 ⌘-클릭하면 기본 앱으로 열립니다. 같은 개발자가 만든 무료 오픈 소스 앱 [Markdown Prism](https://github.com/hulryung/markdown-prism)을 쓰면 표, 수식, 다이어그램까지 보기 좋게 읽을 수 있고, 파일이 바뀌면 화면도 새로 고쳐집니다. [함께 쓰는 방법](https://damson.app/ko/markdown-prism)
+
 **내일도 같은 프로젝트를 열 때** 서버, 테스트, 코드 리뷰용으로 나눈 화면을 **Tools**에서 작업 공간 프리셋으로 저장하세요. 다시 열면 폴더와 탭 이름, 분할 배치가 돌아오고 각 셸은 새로 시작합니다.
 
 [작업 공간 기능 안내](docs/WORKBENCH.md) · [영문 전체 설명과 빌드 방법](README.md)

@@ -341,6 +341,16 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         startControlSocketWatchdog()
         // Sparkle is lazily initialized — it starts automatically on first access.
         _ = DamsonUpdater.shared
+        // After the first window has settled (its first-responder and IME warmup run on the
+        // next turns of the run loop, and a sheet taking key would get in their way).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self else { return }
+            let quick = self.quickController?.window
+            let windows = [NSApp.mainWindow].compactMap { $0 } + NSApp.orderedWindows
+            guard let window = windows.first(where: { $0.isVisible && $0.canBecomeMain && $0 !== quick })
+            else { return }
+            DamsonUpdater.shared.askAboutAutomaticChecks(on: window)
+        }
         // Label panes with what the Claude Code session inside them is doing. Reads only —
         // a timer sweep, never the output path. Costs nothing on a machine with no agents.
         crew = CrewController(windows: { [weak self] in self?.compactControllers ?? [] },

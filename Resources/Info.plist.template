@@ -48,7 +48,7 @@
 	<string>https://raw.githubusercontent.com/hulryung/damson/main/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>__SPARKLE_PUBLIC_KEY__</string>
-	<!-- Automatic checks disabled by default — enabled via the Settings toggle (damson.autoUpdate). -->
+	<!-- Off here so Sparkle does not ask by itself: Damson asks once and stores the answer (damson.autoUpdate). -->
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
 	<key>SUEnableInstallerLauncherService</key>

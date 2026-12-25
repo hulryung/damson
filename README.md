@@ -20,7 +20,7 @@ No cross-platform compromises. Damson is written in Swift with Metal and CoreTex
 
 <p align="center">
   <a href="https://github.com/hulryung/damson/releases/latest"><b>Download the latest release (.dmg)</b></a><br>
-  macOS 13 Ventura or later · Notarized by Apple · Automatic updates built in
+  macOS 13 Ventura or later · Notarized by Apple · Optional automatic updates
 </p>
 
 ## Why Damson exists
@@ -35,7 +35,7 @@ Damson starts from the opposite end: **it will never support any platform other 
 - **Korean input just works.** Type as fast as you like; the first jamo never disappears and compositions never tangle. We tracked down the subtle timing races in the macOS Korean IME and fixed them, and in-progress compositions render right where they belong.
 - **The GPU draws everything.** The Metal renderer handles truecolor, bold/underline/strikethrough/hyperlinks, double-width CJK, and color emoji (including ZWJ sequences and flags). Symbols your font lacks — like ④ — still show up through font fallback.
 - **Proportional text, if you want it.** Turn on *View ▸ Proportional Text* (⌃⌘T) and prose is drawn in a proportional font of your choice, while box borders, rules, icons, and column starts stay on the fixed-width grid. *Settings ▸ Appearance ▸ Compare Fonts…* shows every combination side by side. Programs still see an ordinary terminal; only the drawing changes.
-- **The fundamentals of an all-day tool.** Tabs and split panes (split, rearrange, switch), a settings UI, session restore that brings everything back when you relaunch, Sparkle auto-updates, and a `damson-cli` for scripted control.
+- **The fundamentals of an all-day tool.** Tabs and split panes (split, rearrange, switch), a settings UI, session restore that brings everything back when you relaunch, optional automatic updates, and a `damson-cli` for scripted control.
 
 Right-click inside a terminal for copy/paste, select all, copy last command output
 (requires shell integration), find, return to the prompt, working-folder actions,
@@ -65,7 +65,13 @@ and validation limits.
 
 ## Download
 
-Grab the latest `.dmg` from [GitHub Releases](https://github.com/hulryung/damson/releases/latest) and drop it into Applications. From then on the app keeps itself up to date (Sparkle).
+Grab the latest `.dmg` from [GitHub Releases](https://github.com/hulryung/damson/releases/latest) and drop it into Applications. Or install it with Homebrew:
+
+```sh
+brew install --cask hulryung/tap/damson
+```
+
+Automatic update checks are off until you turn them on in **Settings → Advanced → Automatic Updates**. Versions after 0.15.2 ask you at first launch. You can also choose **Check for Updates…** from the Damson menu at any time.
 
 - Requires macOS 13 Ventura or later
 - Developer ID signed and notarized by Apple
@@ -213,6 +219,16 @@ and [implementation audit](docs/COMPUTER-AUDIT.md) for setup and current verific
 ## Embedding Damson in your app
 
 Damson's engine ships as a Swift Package, `DamsonTerminal` — the same VT parser, grid, and Metal renderer the app uses, available as a library so you can put a terminal view inside your own macOS app. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
+
+## Reading Markdown files
+
+Coding agents often write plans and reports as Markdown. **⌘-click** a `.md` path in Damson to open it in your default Markdown app. [Markdown Prism](https://github.com/hulryung/markdown-prism) is a free, open-source viewer and editor for macOS 14 or later, by the same developer. It renders tables, math and Mermaid diagrams, and refreshes while the agent edits the file.
+
+```sh
+brew install --cask hulryung/tap/markdown-prism
+```
+
+[How to use them together](https://damson.app/en/markdown-prism)
 
 ## Learn more
 

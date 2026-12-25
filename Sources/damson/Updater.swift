@@ -4,8 +4,9 @@ import Sparkle
 /// Sparkle auto-update wrapper.
 ///
 /// Behavior:
-///   - Automatic background checks are **disabled by default**. Toggled on/off via the
-///     "Automatic Updates" toggle in Settings (UserDefaults "damson.autoUpdate", default false).
+///   - Automatic background checks are **off until the user agrees**. A launch asks while no
+///     choice is stored; "Automatic Updates" in Settings changes it later (UserDefaults
+///     "damson.autoUpdate", unset = not asked yet, treated as false).
 ///   - The "Check for Updates…" menu always performs a manual check regardless of the automatic setting.
 ///   - New version found → dialog → download → EdDSA signature verification → install.
 ///   - OTA check/download **failures are silently ignored with no dialog** (SilentErrorUserDriver).
@@ -85,11 +86,37 @@ final class DamsonUpdater: NSObject, ObservableObject {
     /// Menu target — DamsonUpdater itself receives the `checkForUpdates:` action.
     var target: AnyObject { self }
 
+    /// Asks, as a sheet on `window`, whether to check for updates automatically — only while
+    /// the user has never chosen. The answer is the setting itself, so quitting without
+    /// answering asks again next launch, and a choice made in Settings is never questioned.
+    func askAboutAutomaticChecks(on window: NSWindow) {
+        guard updatesEnabled, window.attachedSheet == nil,
+              UserDefaults.standard.object(forKey: Self.autoUpdateKey) == nil else { return }
+        let alert = NSAlert()
+        alert.messageText = "Check for updates automatically?"
+        alert.informativeText = "Damson can look for a new version once a day and tell you when there is one. "
+            + "Nothing is installed until you agree. You can change this in Settings ▸ Advanced."
+        alert.addButton(withTitle: "Check Automatically")
+        alert.addButton(withTitle: "Not Now")
+        // The sheet can appear while the user is already typing a command; Return or Esc
+        // meant for the shell must not answer it.
+        alert.buttons.forEach { $0.keyEquivalent = "" }
+        alert.window.preventsApplicationTerminationWhenModal = false
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard response == .alertFirstButtonReturn || response == .alertSecondButtonReturn,
+                  UserDefaults.standard.object(forKey: Self.autoUpdateKey) == nil else { return }
+            UserDefaults.standard.set(response == .alertFirstButtonReturn, forKey: Self.autoUpdateKey)
+            self?.applyAutomaticChecksSetting()
+        }
+    }
+
+    private static let autoUpdateKey = "damson.autoUpdate"
+
     /// Applies UserDefaults("damson.autoUpdate", default false) to the Sparkle updater.
     /// Also called when Settings change.
     func applyAutomaticChecksSetting() {
         guard updatesEnabled else { return }
-        let enabled = UserDefaults.standard.object(forKey: "damson.autoUpdate") as? Bool ?? false
+        let enabled = UserDefaults.standard.bool(forKey: Self.autoUpdateKey)
         updater.automaticallyChecksForUpdates = enabled
     }
 }
