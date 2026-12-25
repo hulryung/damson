@@ -198,8 +198,10 @@ final class MetalTerminalBackend: TerminalRenderBackend {
     /// into. Plus Ghostty's refinement for private-use icons: one that directly follows
     /// another icon stays in its own cell, so a run of icons lines up column by column
     /// instead of each pushing into the next; Powerline shapes are exempt because they
-    /// tile edge to edge and never take the box anyway. The cell to the LEFT is not
-    /// consulted — the box never extends that way.
+    /// tile edge to edge and never take the box anyway. Full-width symbols follow the
+    /// same run rule: in "①②③ " every digit stays in its cell, rather than the last one
+    /// alone coming out at twice the size. Any other cell to the LEFT is not consulted —
+    /// the box never extends that way.
     static func mayOverflowRight(_ cells: [Cell], col: Int, wcells: Int) -> Bool {
         let next = col + wcells
         guard next < cells.count, cells[next].char == " " else { return false }
@@ -208,7 +210,13 @@ final class MetalTerminalBackend: TerminalRenderBackend {
             let prev = cells[col - 1].char
             if GlyphRasterizer.isPrivateUse(prev), !GlyphRasterizer.isPowerline(prev) { return false }
         }
+        if col > 0, isFullWidthSymbol(ch), isFullWidthSymbol(cells[col - 1].char) { return false }
         return true
+    }
+
+    private static func isFullWidthSymbol(_ ch: Character) -> Bool {
+        guard !ch.isASCII, ch.unicodeScalars.count == 1, let u = ch.unicodeScalars.first else { return false }
+        return Cell.isAmbiguousFullWidthSymbol(u.value)
     }
 
     private func ensureAtlas() {

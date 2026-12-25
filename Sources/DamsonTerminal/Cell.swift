@@ -247,16 +247,23 @@ public struct Cell: Equatable {
             let v = scalar.value
             switch v {
             case 0x1100...0x115F: return true   // Hangul Jamo (choseong)
+            case 0x2329, 0x232A: return true    // 〈 〉 angle brackets
+            case 0x3248...0x324F: continue      // ㉈…㉏: Ambiguous, 1 cell like ①
             case 0x2E80...0x303E: return true   // CJK Radicals, Kangxi, CJK Symbols
             case 0x3041...0x33FF: return true   // Hiragana, Katakana, Bopomofo, Hangul Compat Jamo, CJK Compat
             case 0x3400...0x4DBF: return true   // CJK Unified Ideographs Extension A
             case 0x4E00...0x9FFF: return true   // CJK Unified Ideographs
             case 0xA000...0xA4CF: return true   // Yi
+            case 0xA960...0xA97C: return true   // Hangul Jamo Extended-A (old choseong)
             case 0xAC00...0xD7A3: return true   // Hangul Syllables
             case 0xF900...0xFAFF: return true   // CJK Compatibility Ideographs
-            case 0xFE30...0xFE4F: return true   // CJK Compatibility Forms
+            case 0xFE10...0xFE19: return true   // Vertical Forms
+            case 0xFE30...0xFE6B: return true   // CJK Compatibility Forms, Small Form Variants
             case 0xFF00...0xFF60: return true   // Fullwidth Forms
             case 0xFFE0...0xFFE6: return true   // Fullwidth signs
+            case 0x16FE0...0x18DFF: return true // Tangut, Khitan, Nushu marks
+            case 0x1AFF0...0x1B2FB: return true // Kana Extended/Supplement, Nushu
+            case 0x1F200...0x1F265: return true // Enclosed Ideographic Supplement 🈂
             case 0x20000...0x2FFFD: return true // CJK Extension B-F
             case 0x30000...0x3FFFD: return true // CJK Extension G+
             default: continue

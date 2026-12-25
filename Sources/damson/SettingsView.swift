@@ -217,7 +217,7 @@ struct DamsonSettingsView: View {
                 caption("Programming ligatures like => != -> ===. Shown only when the font supports them (Fira Code, JetBrains Mono, D2CodingLigature, etc.).")
                 Toggle("Ambiguous-width symbols as double width", isOn: $ambiguousWide)
                     .setting("damson.ambiguousWide")
-                caption("Give circled numbers/letters (\u{2460}\u{2461}\u{24B6}), \u{203B}, \u{2605}, arrows and similar CJK-font full-width symbols two cells so they show at their designed size, even in runs. Apps that assume one cell (most TUIs) may misalign columns; existing lines re-render on new output.")
+                caption("Give circled numbers/letters (\u{2460}\u{2461}\u{24B6}), \u{203B}, \u{2605} and similar CJK-font full-width symbols two cells so they show at their designed size, even in runs. Apps that assume one cell (most TUIs) may misalign columns; existing lines re-render on new output.")
             }
             SettingsSection(.appearance, "Theme") {
                 // Browsing the list with ↑↓ instantly updates the large preview on the right and the live terminal.

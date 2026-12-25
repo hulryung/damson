@@ -61,8 +61,12 @@ final class IconOverflowRuleTests: XCTestCase {
         XCTAssertTrue(may([arrow, icon, " "], col: 1))
     }
 
-    /// Full-width symbols (①) are not icons, so the icon-run rule does not apply.
-    func testFullWidthSymbolAfterSymbolKeepsTheBox() {
-        XCTAssertTrue(may(["①", "②", " "], col: 1))
+    /// A run of full-width symbols stays one cell each too: otherwise only the last digit
+    /// of "①②③ " has a blank after it and comes out twice the size of the others.
+    func testFullWidthSymbolRunStaysOneSize() {
+        XCTAssertFalse(may(["①", "②", " "], col: 0))
+        XCTAssertFalse(may(["①", "②", " "], col: 1))
+        XCTAssertTrue(may(["①", " ", "②", " "], col: 2), "separated symbols are not a run")
+        XCTAssertTrue(may(["한", "②", " "], col: 2), "text before a symbol does not shrink it")
     }
 }

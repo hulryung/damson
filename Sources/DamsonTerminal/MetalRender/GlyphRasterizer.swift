@@ -165,7 +165,7 @@ final class GlyphRasterizer {
                    let narrowFit = fitFactor(ch, in: face, wide: false),
                    narrowFit < Self.legibleFitFloor,
                    let wideFit = fitFactor(ch, in: face, wide: true), wideFit >= 0.9,
-                   var bmp = draw(ch, in: face, wide: true) {
+                   var bmp = draw(ch, in: face, wide: true, centered: false) {
                     bmp.overflowCells = 1
                     return bmp
                 }
@@ -239,9 +239,33 @@ final class GlyphRasterizer {
     }
 
     /// Below this fit factor a shrink-to-cell glyph stops being legible (a full-width
-    /// ① squeezed into a 1-cell slot lands ~0.55). Under it, `raster` prefers a
+    /// ① squeezed into a 1-cell slot lands ~0.64). Under it, `raster` prefers a
     /// narrower-designed face at near-natural size over shrinking the wide design.
-    private static let legibleFitFloor: CGFloat = 0.72
+    private static let legibleFitFloor: CGFloat = 0.82
+
+    /// How much taller than wide a squeezed enclosed alphanumeric may get, and the stroke
+    /// added to it (fraction of the point size).
+    private static let condensedStretch: CGFloat = 1.35
+    private static let condensedStroke: CGFloat = 0.02
+
+    /// ①…⓿, ❶…➓, ㉈…㉏ — a digit or letter inside a ring, which survives being narrowed
+    /// into an oval. ★ or ※ would only look distorted.
+    private static func isEnclosedAlphanumeric(_ ch: Character) -> Bool {
+        guard ch.unicodeScalars.count == 1, let u = ch.unicodeScalars.first else { return false }
+        switch u.value {
+        case 0x2460...0x24FF, 0x2776...0x2793, 0x3248...0x324F: return true
+        default: return false
+        }
+    }
+
+    /// ❶ ⓫ ➊ ㉈ — the digit is a hole in a solid shape, so added stroke would close it.
+    private static func isFilledEnclosure(_ ch: Character) -> Bool {
+        guard let u = ch.unicodeScalars.first else { return false }
+        switch u.value {
+        case 0x24EB...0x24F4, 0x24FF, 0x2776...0x277F, 0x278A...0x2793, 0x3248...0x324F: return true
+        default: return false
+        }
+    }
 
     /// The uniform scale `drawFitted` would apply to `f`'s rendition of `ch` (1 = fits
     /// naturally, no shrink). nil when `f`'s cmap lacks the glyph. Mirrors `draw()`'s
@@ -273,7 +297,7 @@ final class GlyphRasterizer {
         }
         guard inkMaxX > inkMinX else { return nil }
         let glyphCellW = wide ? cellW * 2 : cellW
-        let inset = 2 / scale
+        let inset = 1 / scale
         let boxW = glyphCellW - inset * 2, boxH = cellH - inset * 2
         guard boxW > 0, boxH > 0 else { return nil }
         return min(1, min(boxW / (inkMaxX - inkMinX), boxH / max(inkH, 0.001)))
@@ -284,12 +308,29 @@ final class GlyphRasterizer {
     private func systemResolvedFont(for ch: Character, bold: Bool) -> NSFont? {
         let str = String(ch)
         let base = (bold ? boldFont : font) as CTFont
-        let resolved = CTFontCreateForString(base, str as CFString,
+        var resolved = CTFontCreateForString(base, str as CFString,
                                              CFRange(location: 0, length: str.utf16.count))
+        // A symbol that defaults to TEXT presentation (⏺, ✔) can still be answered with
+        // Apple Color Emoji, whose artwork is a smudge in a coverage mask. Ask again for
+        // the text style explicitly (VS15).
+        if !Cell.isEmojiPresentation(ch), Self.isColorEmoji(resolved) {
+            let text = str + "\u{FE0E}"
+            resolved = CTFontCreateForString(base, text as CFString,
+                                             CFRange(location: 0, length: text.utf16.count))
+            if Self.isColorEmoji(resolved) || !hasGlyph(ch, in: resolved as NSFont) {
+                let faces = ["STIXTwoMath-Regular", "ZapfDingbatsITC", "AppleSymbols"]
+                if let face = faces.lazy.compactMap({ NSFont(name: $0, size: self.font.pointSize) })
+                    .first(where: { hasGlyph(ch, in: $0) }) { resolved = face as CTFont }
+            }
+        }
         if CFEqual(resolved, base) { return nil }
         var f = resolved as NSFont
         if bold { f = NSFontManager.shared.convert(f, toHaveTrait: .boldFontMask) }
         return f
+    }
+
+    private static func isColorEmoji(_ f: CTFont) -> Bool {
+        (CTFontCopyPostScriptName(f) as String) == "AppleColorEmoji"
     }
 
     /// Tier-4 fallback: ask CoreText which installed font covers `ch`
@@ -334,7 +375,7 @@ final class GlyphRasterizer {
             ctx.scaleBy(x: scale, y: scale)
             ctx.setFillColor(CGColor(gray: 1.0, alpha: 1.0))   // white = full coverage
 
-            let ib = CTLineGetImageBounds(line, ctx)
+            var ib = CTLineGetImageBounds(line, ctx)
             guard ib.width > 0, ib.height > 0 else { return false }
             if fillCell {
                 let sx = glyphCellW / ib.width, sy = cellH / ib.height
@@ -345,19 +386,41 @@ final class GlyphRasterizer {
                 return true
             }
             // Shrink-to-fit only (cap 1): center the ink in the cell box. The fit
-            // box is inset two device pixels per side: one absorbs glyph-origin
-            // pixel snapping (CoreText can shift the rendered outline up to ~1px
-            // from the CTLineGetImageBounds prediction), one stays a real seam so
-            // a box-filling glyph (full-width ① squeezed into a 1-cell ambiguous-
-            // width slot) never abuts neighboring cells' ink flush.
-            let inset = 2 / scale
+            // box is inset one device pixel per side, a seam so a box-filling glyph
+            // (full-width ① squeezed into a 1-cell ambiguous-width slot) never abuts
+            // neighboring cells' ink flush. Glyph origins are not snapped to whole
+            // pixels here: snapping can shift the outline by up to a pixel, which would
+            // need a second pixel of inset — a lot of size for a glyph this small.
+            ctx.setAllowsFontSubpixelPositioning(true)
+            ctx.setShouldSubpixelPositionFonts(true)
+            ctx.setAllowsFontSubpixelQuantization(false)
+            ctx.setShouldSubpixelQuantizeFonts(false)
+            let inset = 1 / scale
             let boxW = glyphCellW - inset * 2, boxH = cellH - inset * 2
             guard boxW > 0, boxH > 0 else { return false }
-            let fit = min(1, min(boxW / ib.width, boxH / ib.height))
-            let drawnW = ib.width * fit, drawnH = ib.height * fit
+            var fit = min(1, min(boxW / ib.width, boxH / ib.height))
+            // An enclosed digit or letter squeezed into one cell is limited by the cell's
+            // WIDTH while half its height stays empty. Let it grow taller than wide — the
+            // narrow oval a half-width face would design — and put back the stroke weight
+            // the shrink took away, or the digit inside is unreadable.
+            let condensed = !wide && fit < Self.legibleFitFloor && Self.isEnclosedAlphanumeric(ch)
+            // The stroke grows the ink by half its width on every side; count it, or it
+            // eats the seam.
+            let stroke = condensed && !Self.isFilledEnclosure(ch)
+                ? f.pointSize * Self.condensedStroke : 0
+            ib = ib.insetBy(dx: -stroke / 2, dy: -stroke / 2)
+            if stroke > 0 { fit = min(fit, boxW / ib.width) }
+            let fitY = condensed
+                ? min(1, fit * Self.condensedStretch, boxH / ib.height) : fit
+            let drawnW = ib.width * fit, drawnH = ib.height * fitY
             ctx.translateBy(x: (glyphCellW - drawnW) / 2 - fit * ib.minX,
-                            y: (cellH - drawnH) / 2 - fit * ib.minY)
-            ctx.scaleBy(x: fit, y: fit)
+                            y: (cellH - drawnH) / 2 - fitY * ib.minY)
+            ctx.scaleBy(x: fit, y: fitY)
+            if stroke > 0 {
+                ctx.setStrokeColor(CGColor(gray: 1.0, alpha: 1.0))
+                ctx.setLineWidth(stroke)
+                ctx.setTextDrawingMode(.fillStroke)
+            }
             ctx.textPosition = .zero
             CTLineDraw(line, ctx)
             return true
@@ -464,7 +527,7 @@ final class GlyphRasterizer {
     /// cells centered on the slot. Plain monospace text lays out at x=0, so the
     /// common path stays `.none` (cheap, unfitted).
     private func draw(_ ch: Character, in f: NSFont, wide: Bool,
-                      overflow: OverflowFit = .none) -> Bitmap? {
+                      overflow: OverflowFit = .none, centered: Bool = true) -> Bitmap? {
         let ctFont = f as CTFont
 
         // Normalize to precomposed (NFC). The terminal can receive decomposed
@@ -496,6 +559,14 @@ final class GlyphRasterizer {
         for i in glyphs.indices {
             positions[i] = CGPoint(x: penX, y: cellH - baseline)
             penX += advances[i].width
+        }
+        // A face designed narrower than two cells (Apple SD Gothic Neo's ㉠, ㈜, 한 beside
+        // a Latin base) would sit against the left edge of its slot: split the slack.
+        // `centered` is off for the natural-size variant of a ONE-cell symbol, which has
+        // to start at its own cell.
+        if wide, centered, penX > 0, penX < glyphCellW {
+            let shift = (glyphCellW - penX) / 2
+            for i in positions.indices { positions[i].x += shift }
         }
 
         if overflow != .none {
