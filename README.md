@@ -1,3 +1,5 @@
+<p align="center"><a href="README.ko.md"><b>한국어 소개 및 설치 방법</b></a> · <a href="https://damson.app/en">Website</a></p>
+
 <p align="center">
   <a href="assets/damson-promo-en.mp4">
     <img src="assets/damson-promo-en.gif" alt="Damson: a 4.8-second tour of the native macOS terminal and split-pane workspace" width="960">
