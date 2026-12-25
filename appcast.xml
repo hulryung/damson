@@ -6,6 +6,14 @@
         <description>damson release feed</description>
         <language>en</language>
         <item>
+            <title>Damson 0.14.5</title>
+            <pubDate>Fri, 25 Dec 2026 06:14:47 +0000</pubDate>
+            <sparkle:version>524</sparkle:version>
+            <sparkle:shortVersionString>0.14.5</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/hulryung/damson/releases/download/v0.14.5/Damson-0.14.5.dmg" type="application/octet-stream" sparkle:edSignature="3uXMazARL56p8GAj2iOTwcBVimaBfwQYlLL7gqwjK+BGBQGKRqy63iKRxts18OFTvFCFpfl7bF30YjwOmKQ6CQ==" length="4515095" />
+        </item>
+        <item>
             <title>Damson 0.14.4</title>
             <pubDate>Mon, 21 Dec 2026 01:52:20 +0000</pubDate>
             <sparkle:version>522</sparkle:version>
