@@ -168,7 +168,7 @@ struct FontComparison: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Picker("Compare", selection: $axis) {
-                    Text("Text fonts").tag(Axis.text)
+                    Text("Proportional fonts").tag(Axis.text)
                     Text("Fixed-width fonts").tag(Axis.fixed)
                 }
                 .pickerStyle(.segmented)

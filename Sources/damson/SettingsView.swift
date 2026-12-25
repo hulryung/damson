@@ -231,7 +231,7 @@ struct DamsonSettingsView: View {
                     }
                 }
                 .setting("damson.fontSize")
-                Picker("Family", selection: $fontFamily) {
+                Picker("Fixed-width font", selection: $fontFamily) {
                     if !nerdFonts.isEmpty {
                         Section("Nerd Fonts (powerline/icon glyphs)") {
                             ForEach(nerdFonts, id: \.self) { f in
@@ -248,8 +248,8 @@ struct DamsonSettingsView: View {
                 .setting("damson.fontFamily")
                 Toggle("Proportional text", isOn: $proportionalText)
                     .setting("damson.proportionalText")
-                caption("Draw prose in a proportional font. Borders, rules, icons and the start of each column stay on the grid of the font above. Columns separated by a single space can drift; switch it off from the View menu when you need every column exact.")
-                Picker("Text font", selection: $proportionalFontFamily) {
+                caption("Draw prose in the proportional font below. Borders, rules, icons and the start of each column stay in the fixed-width font. Columns separated by a single space can drift; switch it off from the View menu when you need every column exact.")
+                Picker("Proportional font", selection: $proportionalFontFamily) {
                     Text("System Font").tag("")
                     Divider()
                     ForEach(proportionalFonts, id: \.self) { f in
