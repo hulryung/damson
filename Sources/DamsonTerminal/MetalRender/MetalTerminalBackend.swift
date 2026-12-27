@@ -270,13 +270,13 @@ final class MetalTerminalBackend: TerminalRenderBackend {
     private func ensureAtlas() {
         let scale = metalView.metalLayer.contentsScale
         let sig = "\(renderFont.fontName)|\(renderFont.pointSize)|\(metrics.width)|\(metrics.height)|\(scale)"
-            + "|\(config.proportionalFontFamily ?? "-off-")"
+            + "|\(config.proportionalFontFamily ?? "-off-")|\(config.koreanFontFamily ?? "-auto-")"
         // Proportional text packs several sub-pixel variants per glyph, so a long session can
         // fill the page. Start over rather than leave new characters invisible.
         let overflowed = proportional != nil && atlas?.isFull == true
         if overflowed { frameCache = nil }
         if sig != atlasSignature || atlas == nil || overflowed {
-            atlas = GlyphAtlas(device: md.device, font: renderFont,
+            atlas = GlyphAtlas(device: md.device, font: renderFont, koreanFamily: config.koreanFontFamily,
                                cellW: metrics.width, cellH: metrics.height, scale: scale)
             let bold = NSFontManager.shared.convert(renderFont, toHaveTrait: .boldFontMask)
             lineShaper = LineShaper(baseFont: renderFont, boldFont: bold)

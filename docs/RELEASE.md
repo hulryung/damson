@@ -123,7 +123,7 @@ sudo ln -sf /Applications/Damson.app/Contents/Resources/damson-cli \
 damson-cli --list-instances
 ```
 
-An "Install Command-Line Tool…" button in the Settings UI is planned.
+Settings → Agents → Setup does the same into `~/.local/bin`, without `sudo`.
 
 ## Versioning
 

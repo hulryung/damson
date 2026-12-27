@@ -16,6 +16,9 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.tabBarStyle") private var tabBarStyleRaw: String = TabBarStyle.compact.rawValue
     @AppStorage("damson.imeStyle") private var imeStyleRaw: String = IMECompositionStyle.none.rawValue
     @AppStorage("damson.theme") private var themeName: String = DamsonTheme.initial.name
+    @AppStorage("damson.themeFollowsSystem") private var themeFollowsSystem: Bool = false
+    @AppStorage("damson.lightTheme") private var lightThemeName: String = "GitHub Light"
+    @State private var editingLightTheme = !ThemeSelection.systemIsDark
     @AppStorage("damson.autoUpdate") private var autoUpdate: Bool = false
     @AppStorage("damson.cursorBlink") private var cursorBlink: Bool = false
     @AppStorage("damson.animations") private var animations: Bool = true
@@ -23,6 +26,7 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.cursorMotion") private var cursorMotionRaw: String = CursorMotionStyle.none.rawValue
     @AppStorage("damson.proportionalText") private var proportionalText: Bool = false
     @AppStorage("damson.proportionalFontFamily") private var proportionalFontFamily: String = ""
+    @AppStorage("damson.koreanFontFamily") private var koreanFontFamily: String = ""
     @AppStorage("damson.ligatures") private var ligatures: Bool = false
     @AppStorage("damson.ambiguousWide") private var ambiguousWide: Bool = false
     @AppStorage("damson.showScrollbar") private var showScrollbar: Bool = false
@@ -57,6 +61,7 @@ struct DamsonSettingsView: View {
     @AppStorage("damson.glyphDisappear") private var glyphDisappearRaw: String = GlyphAnimStyle.none.rawValue
     @AppStorage("damson.pressAndHold") private var pressAndHold: Bool = false
     @AppStorage("damson.copyOnSelect") private var copyOnSelect: Bool = true
+    @AppStorage("damson.allowClipboardWrite") private var allowClipboardWrite: Bool = true
     @AppStorage("damson.scrollSpeed") private var scrollSpeed: Double = 1.0
     @AppStorage("damson.wordSeparators") private var wordSeparators: String = ""
     @AppStorage("damson.tabBarTransparent") private var tabBarTransparent: Bool = false
@@ -100,6 +105,7 @@ struct DamsonSettingsView: View {
     private let nerdFonts = FontDiscovery.nerdFontFamilies()
     private let regularFonts = FontDiscovery.regularMonospaceFamilies()
     private let proportionalFonts = FontDiscovery.proportionalFamilies()
+    private let koreanFonts = FontDiscovery.koreanFamilies()
 
     var body: some View {
         NavigationSplitView {
@@ -130,6 +136,7 @@ struct DamsonSettingsView: View {
         .onChange(of: cursorMotionRaw) { _ in postChanged() }
         .onChange(of: proportionalText) { _ in postChanged() }
         .onChange(of: proportionalFontFamily) { _ in postChanged() }
+        .onChange(of: koreanFontFamily) { _ in postChanged() }
         .onChange(of: ligatures) { _ in postChanged() }
         .onChange(of: ambiguousWide) { _ in postChanged() }
         .onChange(of: showScrollbar) { _ in postChanged() }
@@ -152,6 +159,7 @@ struct DamsonSettingsView: View {
         .onChange(of: glyphAppearRaw) { _ in postChanged() }
         .onChange(of: glyphDisappearRaw) { _ in postChanged() }
         .onChange(of: copyOnSelect) { _ in postChanged() }
+        .onChange(of: allowClipboardWrite) { _ in postChanged() }
         .onChange(of: scrollSpeed) { _ in postChanged() }
         .onChange(of: wordSeparators) { _ in postChanged() }
         .onChange(of: pressAndHold) { v in
@@ -159,6 +167,8 @@ struct DamsonSettingsView: View {
             UserDefaults.standard.set(v, forKey: "ApplePressAndHoldEnabled")
         }
         .onChange(of: themeName) { _ in postChanged() }
+        .onChange(of: lightThemeName) { _ in postChanged() }
+        .onChange(of: themeFollowsSystem) { _ in postChanged() }
         .onChange(of: autoUpdate) { _ in
             // Apply to the Sparkle updater immediately (separate from the config hot-reload path).
             DamsonUpdater.shared.applyAutomaticChecksSetting()
@@ -205,9 +215,13 @@ struct DamsonSettingsView: View {
             })
     }
 
+    /// The theme the list is choosing: with "Match macOS appearance" on there are two.
+    private var editedThemeName: Binding<String> {
+        themeFollowsSystem && editingLightTheme ? $lightThemeName : $themeName
+    }
+
     private var selectedTheme: DamsonTheme {
-        themeName == DamsonTheme.customName ? CustomTheme.load().toTheme()
-            : DamsonTheme.preset(named: themeName) ?? .initial
+        ThemeSelection.theme(named: editedThemeName.wrappedValue) ?? .initial
     }
 
     private var appearancePage: some View {
@@ -218,7 +232,8 @@ struct DamsonSettingsView: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     FontPreview(choice: fontChoice.wrappedValue, size: fontSize,
-                                theme: selectedTheme, ligatures: ligatures)
+                                theme: selectedTheme, ligatures: ligatures,
+                                koreanFamily: koreanFontFamily.isEmpty ? nil : koreanFontFamily)
                     HStack {
                         caption("Drawn exactly as a pane would be.")
                         Spacer()
@@ -268,6 +283,15 @@ struct DamsonSettingsView: View {
                 }
                 .disabled(!proportionalText)
                 .setting("damson.proportionalFontFamily")
+                Picker("Korean font", selection: $koreanFontFamily) {
+                    Text("Automatic").tag("")
+                    Divider()
+                    ForEach(koreanFonts, id: \.self) { f in
+                        Text(f).tag(f)
+                    }
+                }
+                .setting("damson.koreanFontFamily")
+                caption("Automatic uses the fixed-width font's own Hangul, or D2Coding when it has none. Proportional text keeps its own font.")
                 Toggle("Ligatures", isOn: $ligatures)
                     .setting("damson.ligatures")
                 caption("Programming ligatures like => != -> ===. Shown only when the font supports them (Fira Code, JetBrains Mono, D2CodingLigature, etc.), and not while proportional text is on.")
@@ -278,9 +302,20 @@ struct DamsonSettingsView: View {
             }
             SettingsSection(.appearance, "Theme") {
                 // Browsing the list with ↑↓ instantly updates the large preview on the right and the live terminal.
-                ThemeBrowser(themeName: $themeName)
+                Toggle("Match macOS appearance", isOn: $themeFollowsSystem)
+                    .setting("damson.themeFollowsSystem")
+                    .onChange(of: themeFollowsSystem) { _ in editingLightTheme = !ThemeSelection.systemIsDark }
+                if themeFollowsSystem {
+                    Picker("Theme for", selection: $editingLightTheme) {
+                        Text("Light").tag(true)
+                        Text("Dark").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .setting("damson.lightTheme")
+                }
+                ThemeBrowser(themeName: editedThemeName)
                     .setting("damson.theme")
-                if themeName == DamsonTheme.customName {
+                if editedThemeName.wrappedValue == DamsonTheme.customName {
                     CustomThemeEditor(onChange: { postChanged() })
                         .setting("damson.customTheme")
                 }
@@ -462,6 +497,9 @@ struct DamsonSettingsView: View {
                 Toggle("Copy on select", isOn: $copyOnSelect)
                     .setting("damson.copyOnSelect")
                 caption("When on (default), selecting text (drag, or double-/triple-click) copies it to the clipboard immediately.")
+                Toggle("Let programs copy to the clipboard", isOn: $allowClipboardWrite)
+                    .setting("damson.allowClipboardWrite")
+                caption("Copying in vim or tmux, over SSH too, reaches the Mac clipboard (OSC 52). Programs can never read the clipboard this way.")
                 HStack {
                     Text("Word separators")
                     TextField("(none)", text: $wordSeparators)
@@ -959,10 +997,7 @@ struct DamsonSettingsView: View {
         return s
     }
 
-    private var previewTheme: DamsonTheme {
-        if themeName == DamsonTheme.customName { return CustomTheme.load().toTheme() }
-        return DamsonTheme.preset(named: themeName) ?? .initial
-    }
+    private var previewTheme: DamsonTheme { ThemeSelection.current() ?? .initial }
 
     private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>,
                            step: Double?, label: String, labelWidth: CGFloat = 44) -> some View {
@@ -1252,6 +1287,9 @@ extension DamsonConfig {
         if d.bool(forKey: "damson.proportionalText") {
             config.proportionalFontFamily = d.string(forKey: "damson.proportionalFontFamily") ?? ""
         }
+        if let korean = d.string(forKey: "damson.koreanFontFamily"), !korean.isEmpty {
+            config.koreanFontFamily = korean
+        }
         config.ligatures = d.bool(forKey: "damson.ligatures")
         config.ambiguousWide = d.bool(forKey: "damson.ambiguousWide")
         config.showScrollbar = d.bool(forKey: "damson.showScrollbar")
@@ -1280,6 +1318,7 @@ extension DamsonConfig {
            let s = GlyphAnimStyle(rawValue: raw) {
             config.glyphDisappear = s
         }
+        config.allowClipboardWrite = d.object(forKey: "damson.allowClipboardWrite") as? Bool ?? true
         config.copyOnSelect = d.object(forKey: "damson.copyOnSelect") as? Bool ?? true
         if let s = d.object(forKey: "damson.scrollSpeed") as? Double {
             config.scrollSpeed = CGFloat(max(0.25, min(4.0, s)))
@@ -1294,13 +1333,7 @@ extension DamsonConfig {
            let style = CursorMotionStyle(rawValue: raw) {
             config.cursorMotion = style
         }
-        if let themeName = d.string(forKey: "damson.theme") {
-            if themeName == DamsonTheme.customName {
-                config.theme = CustomTheme.load().toTheme()
-            } else if let theme = DamsonTheme.preset(named: themeName) {
-                config.theme = theme
-            }
-        }
+        if let theme = ThemeSelection.current() { config.theme = theme }
         // A new terminal's starting directory is the user's home directory. Otherwise it would
         // inherit the working directory Damson was launched from (e.g. an Xcode build, /tmp, a
         // command run from somewhere), forcing a cd every time. (The caller may override this

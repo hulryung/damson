@@ -275,6 +275,8 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
     /// The user picked "Keep Sessions & Quit" in the quit dialog.
     private var keepQuitRequested = false
 
+    private var appearanceObservation: NSKeyValueObservation?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         setupWorkbench()
         // Control macOS press-and-hold (the accent popup). When it's on, holding a key
@@ -332,6 +334,13 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
             object: nil
         )
         observeRevealForRepaint()
+        // Dark Mode switched, by hand or on the macOS schedule.
+        appearanceObservation = NSApp.observe(\.effectiveAppearance) { _, _ in
+            guard ThemeSelection.followsSystem() else { return }
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: .damsonSettingsChanged, object: nil)
+            }
+        }
         // Keybinding change → rebuild the menu (no refresh needed for view hooks since
         // they read the store live).
         NotificationCenter.default.addObserver(

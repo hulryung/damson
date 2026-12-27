@@ -61,6 +61,16 @@ D2Coding has many variants. The names explicitly enumerated (the `koreanMono` ar
 The **first hit** among installed fonts is selected. Even if the user's system has
 multiple variants, only one goes into the cascade.
 
+## Choosing the font
+
+Settings → Appearance → Font → **Korean font** (`damson.koreanFontFamily`) overrides the
+order above. The list holds every installed family whose Hangul is wide enough for two
+cells. The chosen font draws Hangul (syllables and jamo) even when the primary font has
+Hangul of its own; other characters the primary lacks try it before the system's
+suggestion. **Automatic** keeps the order above, and so does a chosen font that is no longer
+installed. Proportional text keeps its own font. The choice is applied in
+`GlyphRasterizer`, not in the `cascadeList`.
+
 ## Caveats when adding / changing
 
 `fontWithNerdFallback` is called from three places in DamsonSurfaceView:
@@ -75,7 +85,5 @@ regression where Hangul is drawn in a different font after a font change.
 
 ## Future candidates
 
-- Add a picker so users can choose the Korean fallback font themselves in Settings
-  (D2Coding / Nanum / SD Gothic Neo / Pretendard Mono / ...)
 - Dedicated fallbacks for Hanzi / Japanese (Hiragana/Katakana) can be added with
   the same pattern

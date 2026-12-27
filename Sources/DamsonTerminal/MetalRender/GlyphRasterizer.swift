@@ -47,6 +47,8 @@ final class GlyphRasterizer {
     /// installed. Used solely for East-Asian glyphs the base font lacks.
     private let cjkFont: NSFont?
     private let boldCJKFont: NSFont?
+    /// The user picked the Hangul face, so it also wins over Hangul the base font carries.
+    private let koreanChosen: Bool
     /// Nerd Font for private-use icons the base font lacks; nil when the base is a
     /// Nerd Font already (it carries the whole set) or none is installed. Mirrors the
     /// `fontWithNerdFallback` cascade, which the direct cmap lookup here never sees.
@@ -78,10 +80,11 @@ final class GlyphRasterizer {
         var overflowCells: CGFloat = 0
     }
 
-    init(font: NSFont, cellW: CGFloat, cellH: CGFloat, scale: CGFloat) {
+    init(font: NSFont, koreanFamily: String? = nil, cellW: CGFloat, cellH: CGFloat, scale: CGFloat) {
         self.font = font
         self.boldFont = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask)
-        let cjk = cjkFallbackFont(size: font.pointSize)
+        let cjk = cjkFallbackFont(size: font.pointSize, family: koreanFamily)
+        self.koreanChosen = koreanFamily.map { NSFont(name: $0, size: font.pointSize) != nil } ?? false
         self.cjkFont = cjk
         self.boldCJKFont = cjk.map { NSFontManager.shared.convert($0, toHaveTrait: .boldFontMask) }
         let nerd: NSFont? = isNerdFont(font.familyName ?? font.fontName)
@@ -194,8 +197,20 @@ final class GlyphRasterizer {
         // Pinned fallback face — deterministic across machines. Its metrics don't
         // match the base cell, so overflowing ink (full-width ① in a 1-cell
         // ambiguous-width box) is shrink-to-fit instead of clipped.
-        if let cjk = bold ? boldCJKFont : cjkFont { chain.append((cjk, .fitOneCell)) }
+        if let cjk = bold ? boldCJKFont : cjkFont {
+            let first = koreanChosen && Self.isHangul(ch)
+            chain.insert((cjk, .fitOneCell), at: first ? 0 : chain.count)
+        }
         return chain
+    }
+
+    /// Syllables and every jamo block — a syllable being composed shows as a lone jamo.
+    private static func isHangul(_ ch: Character) -> Bool {
+        guard let u = ch.unicodeScalars.first else { return false }
+        switch u.value {
+        case 0x1100...0x11FF, 0x3131...0x318E, 0xA960...0xA97F, 0xAC00...0xD7FF: return true
+        default: return false
+        }
     }
 
     /// The face `raster` will draw `ch` with: the first in `faceChain` whose own cmap

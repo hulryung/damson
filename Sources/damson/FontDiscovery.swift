@@ -91,6 +91,17 @@ enum FontDiscovery {
         }.sorted()
     }
 
+    /// Families that can draw Hangul in two cells. Nerd Font "Mono" variants squeeze a
+    /// syllable into one cell's width, so they are left out.
+    static func koreanFamilies() -> [String] {
+        NSFontManager.shared.availableFontFamilies.filter { family in
+            guard !family.hasPrefix("."), let font = NSFont(name: family, size: 100),
+                  font.coveredCharacterSet.contains("가") else { return false }
+            func width(_ s: String) -> CGFloat { (s as NSString).size(withAttributes: [.font: font]).width }
+            return width("가") >= width("0") * 1.3
+        }.sorted()
+    }
+
     static func isNerdFont(_ family: String) -> Bool {
         let lower = family.lowercased()
         return lower.contains("nerd font")

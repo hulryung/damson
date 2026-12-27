@@ -100,6 +100,8 @@ public final class DamsonSession: ObservableObject {
     public var onBell: (() -> Void)?
     public var onExit: ((Int32) -> Void)?
     public var onURLClick: ((URL) -> Void)?
+    /// Receives the text of an OSC 52 clipboard write (see `DamsonConfig.allowClipboardWrite`);
+    /// nil = the system pasteboard.
     public var onClipboardWrite: ((String) -> Void)?
     public var onOutput: ((Data) -> Void)?
 
@@ -296,12 +298,14 @@ public final class DamsonSession: ObservableObject {
     /// Called on hot-reload, e.g. when the font/colors/palette change.
     /// Since `config` is `@Published`, subscribers (the view) react automatically.
     public func updateConfig(_ config: DamsonConfig) {
+        let shapeChanged = config.cursorShape != self.config.cursorShape
         self.config = config
         Cell.treatAmbiguousAsWide = config.ambiguousWide
         grid.maxScrollbackLines = config.scrollbackLines
-        // Apply the user's default cursor shape immediately. An app may later
-        // override it via DECSCUSR; that takes precedence until the next reset.
-        grid.setCursorShape(config.cursorShape)
+        // Apply the user's default cursor shape immediately when it changed. An app may
+        // override it via DECSCUSR; that takes precedence until the next reset, so any other
+        // change (macOS switching to Dark Mode under vim) leaves the shape alone.
+        if shapeChanged { grid.setCursorShape(config.cursorShape) }
     }
 
     public func terminate() {
@@ -354,7 +358,8 @@ public final class DamsonSession: ObservableObject {
         onExit?(code)
     }
 
-    /// OSC dispatch — 0/2 (title), 4/10/11 (color query), 8 (hyperlink); everything else ignored.
+    /// OSC dispatch — 0/2 (title), 4/10/11 (color query), 8 (hyperlink), 52 (clipboard write),
+    /// 7/133/777 (shell and agent reports); everything else ignored.
     fileprivate func dispatchOSCIfNeeded(_ oscParams: [String]) {
         guard let kind = oscParams.first else { return }
         switch kind {
@@ -393,6 +398,8 @@ public final class DamsonSession: ObservableObject {
             //   end: URI empty
             let uri = oscParams.count >= 3 ? oscParams[2] : ""
             grid.setHyperlink(uri.isEmpty ? nil : uri)
+        case "52":
+            handleClipboardOSC(oscParams)
         case "777":
             // Provider-neutral explicit hook, scoped to this PTY. Unknown values do
             // not erase the last valid report; "clear" removes the provider report.
@@ -427,6 +434,19 @@ public final class DamsonSession: ObservableObject {
         default:
             break
         }
+    }
+
+    /// OSC 52 ; selection ; base64 ST — how vim, tmux and programs on the far side of ssh copy.
+    /// macOS has one clipboard, so the selection name is not consulted. A read (`?`) is never
+    /// answered: any program whose output reaches the screen could otherwise take whatever was
+    /// copied last. Undecodable or empty text leaves the clipboard as it was.
+    private func handleClipboardOSC(_ oscParams: [String]) {
+        guard config.allowClipboardWrite, oscParams.count == 3, oscParams[2] != "?",
+              let data = Data(base64Encoded: oscParams[2]),
+              let text = String(data: data, encoding: .utf8), !text.isEmpty else { return }
+        if let onClipboardWrite { onClipboardWrite(text); return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 
     /// Extracts just the path portion from OSC 7's `file://host/path` (percent-decoded). host is ignored.

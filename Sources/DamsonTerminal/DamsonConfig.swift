@@ -25,6 +25,9 @@ public struct DamsonConfig {
     /// `fontFamily` grid (see `ProportionalLayout`). Empty = the system font; nil (the
     /// default) = everything in `fontFamily`.
     public var proportionalFontFamily: String?
+    /// Draw Hangul in this family, even when `fontFamily` has Hangul of its own. nil (the
+    /// default) = `fontFamily`'s, else the first installed face in `cjkFallbackFont`'s list.
+    public var koreanFontFamily: String?
     public var theme: DamsonTheme
     public var scrollbackBytes: Int
     public var scrollbackLines: Int
@@ -100,11 +103,16 @@ public struct DamsonConfig {
     /// spawned — see `ShellIntegration`. Off by default so a library embedder or a test
     /// spawns exactly what it asked for.
     public var shellIntegration = false
+    /// Let programs put text on the clipboard with OSC 52. When `onClipboardWrite` is set the
+    /// text goes there instead of the system pasteboard. Off by default so an embedder opts
+    /// in. Reading the clipboard is never answered.
+    public var allowClipboardWrite = false
 
     public init(
         fontFamily: String = "Menlo",
         fontSize: CGFloat = 13,
         proportionalFontFamily: String? = nil,
+        koreanFontFamily: String? = nil,
         theme: DamsonTheme = .initial,
         scrollbackBytes: Int = 10_000_000,
         scrollbackLines: Int = 10_000,
@@ -134,6 +142,7 @@ public struct DamsonConfig {
         self.fontFamily = fontFamily
         self.fontSize = fontSize
         self.proportionalFontFamily = proportionalFontFamily
+        self.koreanFontFamily = koreanFontFamily
         self.theme = theme
         self.scrollbackBytes = scrollbackBytes
         self.scrollbackLines = scrollbackLines

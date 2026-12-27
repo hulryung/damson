@@ -70,7 +70,8 @@ final class GlyphAtlas {
         var size: SIMD2<Float>
     }
 
-    init?(device: MTLDevice, font: NSFont, cellW: CGFloat, cellH: CGFloat, scale: CGFloat) {
+    init?(device: MTLDevice, font: NSFont, koreanFamily: String? = nil,
+          cellW: CGFloat, cellH: CGFloat, scale: CGFloat) {
         let side = 2048
         let desc = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .r8Unorm, width: side, height: side, mipmapped: false)
@@ -82,7 +83,7 @@ final class GlyphAtlas {
         self.width = side
         self.height = side
         self.shelfHeight = max(1, Int(ceil(cellH * max(scale, 1))))
-        self.rasterizer = GlyphRasterizer(font: font, cellW: cellW, cellH: cellH, scale: scale)
+        self.rasterizer = GlyphRasterizer(font: font, koreanFamily: koreanFamily, cellW: cellW, cellH: cellH, scale: scale)
     }
 
     /// Region for a glyph, rasterizing+packing on first use. nil = draw nothing.

@@ -50,6 +50,11 @@ folder with the file selected, or open the file and copy its path/URI. Relative
 paths resolve against the terminal's working directory. Remote and missing file
 URIs can be copied, but cannot be opened through these file actions.
 
+Text copied in vim, tmux or another program, over SSH too, reaches the Mac clipboard when the
+program uses OSC 52. Programs cannot read the clipboard this way, and **Settings → Terminal →
+Selection** turns it off. To have the theme follow Light and Dark Mode, turn on **Settings →
+Appearance → Match macOS appearance** and pick a theme for each.
+
 The **Tools** menu adds a searchable command palette (`⌘⇧P`), named workspace
 presets, agent activity, project context, opt-in command-completion notifications,
 and a reusable quick terminal. File context menus include Quick Look and editor

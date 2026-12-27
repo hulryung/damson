@@ -18,6 +18,7 @@ struct FontPreview: View {
     let size: Double
     let theme: DamsonTheme
     var ligatures = false
+    var koreanFamily: String?
     @Environment(\.displayScale) private var displayScale
     @State private var image: CGImage?
     @State private var failed = false
@@ -33,6 +34,7 @@ struct FontPreview: View {
     private var key: String {
         let h = theme.toHexColors()
         return ([choice.fixed, choice.usesText ? "text:" + choice.text : "-", "\(size)", "\(ligatures)",
+                 koreanFamily ?? "-",
                  "\(displayScale)", h.bg, h.fg, h.cursor] + h.ansi).joined(separator: "|")
     }
 
@@ -40,6 +42,7 @@ struct FontPreview: View {
         DamsonConfig(
             fontFamily: choice.fixed, fontSize: CGFloat(size),
             proportionalFontFamily: choice.usesText ? choice.text : nil,
+            koreanFontFamily: koreanFamily,
             theme: theme, ligatures: ligatures, backgroundOpacity: 1,
             padding: NSSize(width: 10, height: 8), argv: [], env: [:])
     }

@@ -46,7 +46,10 @@ public func fontWithNerdFallback(family: String, size: CGFloat) -> NSFont {
 /// even Hangul into half a cell (Hangul/A ratio 1.0). Non-Mono (`Nerd Font`) / `Propo` variants keep
 /// Hangul at the proper double width (ratio 2.0), so prefer those. If none exist, NanumGothicCoding,
 /// and finally Apple SD Gothic Neo (proportional).
-public func cjkFallbackFont(size: CGFloat) -> NSFont? {
+///
+/// `family` is the user's own choice; it goes first and is skipped when not installed.
+public func cjkFallbackFont(size: CGFloat, family: String? = nil) -> NSFont? {
+    if let family, let chosen = NSFont(name: family, size: size) { return chosen }
     let candidates = [
         "D2Coding",                          // original TTF (Hangul double width)
         "D2CodingLigature",
