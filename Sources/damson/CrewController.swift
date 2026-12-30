@@ -81,7 +81,9 @@ final class CrewController {
             case .running: return .busy
             case .waiting: return .waiting
             case .idle: return .idle
-            case .completed, .failed, .unknown: return nil
+            // At rest, while the agent is still there. Once it has exited, the pane is a shell.
+            case .completed, .failed: return session.agentReport?.isCurrent() == true ? .idle : nil
+            case .unknown: return nil
             }
         }
         switch presence(of: session) {

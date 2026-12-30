@@ -226,6 +226,19 @@ final class FinishedTurnTests: XCTestCase {
         XCTAssertNil(board.apply(line("changed", "A", status: "idle")))
     }
 
+    /// An agent that reports for itself says `running`, and may finish with a result before
+    /// it rests. One turn, reported once.
+    func testAnExplicitReportersTurnIsReportedFinishedOnce() {
+        for result in ["idle", "completed", "failed"] {
+            var board = AgentBoard()
+            board.apply(line("appeared", "A", status: "running"))
+            guard case .finishedTurn? = board.apply(line("changed", "A", status: result)) else {
+                return XCTFail("\(result) after running was not reported")
+            }
+            XCTAssertNil(board.apply(line("changed", "A", status: "idle")))
+        }
+    }
+
     /// `starting` is damson's own state for a pane that has not checked in. Going from that
     /// to idle is arriving, not finishing.
     func testStartingToIdleIsNotFinished() {

@@ -62,8 +62,9 @@ in the activity panel. It takes precedence over a Claude observation for that
 pane. Reports also appear in `pane-info` and `watch-agents`. Existing Claude
 statuses remain unchanged when no explicit report exists.
 
-Only `running`, `waiting` and `idle` map onto existing ambient/attention badges. The
-activity panel and protocol preserve the other explicit states. A provider's
+`running`, `waiting` and `idle` map onto existing ambient/attention badges, and
+`completed` and `failed` show as idle while the agent is still there. The activity panel
+and protocol preserve all explicit states. A provider's
 `completed` report is not proof that external validation passed, and does not
 advance managed workflows. Inactivity is never interpreted as completion.
 
