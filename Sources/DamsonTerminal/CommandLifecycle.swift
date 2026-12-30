@@ -80,7 +80,7 @@ public enum ReportedAgentState: String, CaseIterable {
     case running, waiting, idle, completed, failed, unknown
 }
 
-/// An explicit OSC 777 agent report, tied to the process group that owned the terminal's
+/// An explicit OSC 777 or OSC 7501 agent report, tied to the process group that owned the terminal's
 /// foreground when it arrived. Hooks run inside the agent's job, so that group is the
 /// agent. Once it no longer exists the report speaks for nobody: an agent that crashed
 /// after `running` must read as unreported, not as working forever.
@@ -90,8 +90,11 @@ public struct AgentReport: Equatable {
     /// nil when the backend has no tty to ask (tests); such a report
     /// lasts until `clear`, as before.
     public let ownerProcessGroup: pid_t?
+    /// What the program says it needs or is doing (OSC 7501 only). Untrusted, cleaned text.
+    public let message: String?
 
-    public init(state: ReportedAgentState, receivedAt: Date, ownerProcessGroup: pid_t?) {
+    public init(state: ReportedAgentState, receivedAt: Date, ownerProcessGroup: pid_t?, message: String? = nil) {
+        self.message = message
         self.state = state
         self.receivedAt = receivedAt
         self.ownerProcessGroup = ownerProcessGroup

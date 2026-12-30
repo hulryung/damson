@@ -20,16 +20,24 @@ public final class DamsonSession: ObservableObject {
     /// Why the child never started, when it didn't. nil on the ordinary path.
     public private(set) var spawnFailure: String?
     public private(set) var commandLifecycle = CommandLifecycle()
-    /// The last explicit OSC 777 report, while the process group that sent it still
-    /// exists. Checked on read, so a reporter that died without `clear` stops counting
-    /// without any timer.
+    /// What the pane's program last reported about itself, while the process group that sent
+    /// it still exists. Checked on read, so a reporter that died without `clear` stops
+    /// counting without any timer. A program's own OSC 7501 status wins over OSC 777, which
+    /// a hook sends on its behalf.
     public var agentReport: AgentReport? {
+        programStatus.dropStale(anotherJobRuns: { pty.isRunningForegroundJob })
+        if let record = programStatus.summary {
+            return AgentReport(state: record.status.state.agentState, receivedAt: record.receivedAt,
+                               ownerProcessGroup: record.owner,
+                               message: record.status.message ?? record.status.kind?.rawValue)
+        }
         guard let report = storedAgentReport else { return nil }
         if report.isCurrent() { return report }
         storedAgentReport = nil
         return nil
     }
     private var storedAgentReport: AgentReport?
+    private var programStatus = ProgramStatusRecords()
     public var reportedAgentState: ReportedAgentState? { agentReport?.state }
     public var agentStateReportedAt: Date? { agentReport?.receivedAt }
     public static let commandCompleted = Notification.Name("DamsonCommandCompleted")
@@ -371,7 +379,7 @@ public final class DamsonSession: ObservableObject {
     }
 
     /// OSC dispatch — 0/2 (title), 4/10/11 (color query), 8 (hyperlink), 52 (clipboard write),
-    /// 7/133/777 (shell and agent reports); everything else ignored.
+    /// 7/133/777/7501 (shell and agent reports); everything else ignored.
     fileprivate func dispatchOSCIfNeeded(_ oscParams: [String]) {
         guard let kind = oscParams.first else { return }
         switch kind {
@@ -423,8 +431,18 @@ public final class DamsonSession: ObservableObject {
                                                     ownerProcessGroup: pty.foregroundPID)
                 }
             }
+        case "7501":
+            guard oscParams.count == 2, let command = ProgramStatus.parse(oscParams[1]) else { return }
+            switch command {
+            case .query: pty.write(Data(ProgramStatus.queryReply.utf8))
+            case .clear(let id): programStatus.clear(id: id)
+            case .report(let id, let status):
+                programStatus.set(id: id, status, at: Date(), owner: pty.foregroundPID)
+            }
         case "133":
             if oscParams.count >= 2 {
+                if oscParams[1] == "A" { programStatus.promptStarted() }
+                if oscParams[1] == "C" { programStatus.commandStarted() }
                 let line = grid.scrollbackPushCount + UInt64(max(0, grid.cursorRow))
                 if let result = commandLifecycle.receive(oscParams[1], status: oscParams.count > 2 ? oscParams[2] : nil, line: line) {
                     NotificationCenter.default.post(name: Self.commandCompleted, object: self, userInfo: ["completion": result])
@@ -855,6 +873,7 @@ extension DamsonSession: VTParserDelegate {
             // and intentionally not reset.)
             bracketedPasteEnabled = false
             applicationCursorKeys = false
+            programStatus.clear(id: nil)
             mouseReportingMode = 0
             mouseSGREncoding = false
             grid.inSyncOutputMode = false

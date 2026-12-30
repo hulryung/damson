@@ -1951,6 +1951,7 @@ extension DamsonAppDelegate {
                 ?? (session.title.isEmpty ? (cwd as NSString).lastPathComponent : session.title)
             let report = session.agentReport
             let activity = AgentActivity.classify(report: report?.state, reportedAt: report?.receivedAt,
+                                                  message: report?.message,
                                                   badge: crew?.badge(for: session), argv: session.launchArgv)
             let listed = agentsOnly ? activity : nil
             if agentsOnly && listed == nil { return nil }

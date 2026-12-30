@@ -135,7 +135,7 @@ final class CrewController {
                         paneID: id.uuidString,
                         pid: row?.pid ?? session.foregroundProcessID,
                         status: session.reportedAgentState?.rawValue ?? row?.status ?? AgentBadge.starting.rawValue,
-                        waitingFor: row?.waitingFor,
+                        waitingFor: row?.waitingFor ?? session.agentReport.flatMap { $0.state == .waiting ? $0.message : nil },
                         cwd: row?.cwd ?? session.currentWorkingDirectory ?? session.currentDirectory))
                 }
                 // The badge vocabulary is closed; the event stream forwards the raw status

@@ -78,6 +78,34 @@ wrapper function belongs to the shell and lasts until `clear` or the shell exits
 Panes without a tty to ask keep reports until `clear`. Remote sessions must arrange for
 reports to reach the local terminal (for example tmux passthrough).
 
+### Program status (OSC 7501)
+
+damson also accepts [OSC 7501](https://control-codes.page/proposals/osc-7501/), the status
+protocol other terminals share, so a program that speaks it needs no hook:
+
+```sh
+printf '\033]7501;state=blocked:kind=permission:msg=%s\033\\' "$(printf 'Run tests?' | base64)"
+```
+
+| OSC 7501 | damson |
+| --- | --- |
+| `working` | `running` |
+| `blocked` | `waiting` |
+| `idle` | `idle` |
+| `done` | `completed` |
+| `error` | `failed` |
+
+`msg`, or `kind` without one, is shown in Agent Activity and is the `waitingFor` of
+`watch-agents` while the program is blocked. `progress`, `app` and `title` are accepted and
+not shown. The query `OSC 7501 ; ? ST` is answered with the states and kinds above.
+
+A program may report its workers under an `id`. The pane shows one state for all of them:
+`blocked` if any is blocked, else `working` if any is working, else the program's own.
+
+A pane with an OSC 7501 status ignores OSC 777 until that status is cleared. `working`,
+`blocked` and `idle` end with the program or at the next shell prompt; `done` and `error`
+stay until the next command starts. A terminal reset clears everything.
+
 ### Codex and Antigravity
 
 Neither publishes a session record, so Settings → Agents → **Status hooks** installs
