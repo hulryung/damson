@@ -49,6 +49,11 @@ public final class DamsonSession: ObservableObject {
     /// SGR mouse encoding (CSI ?1006h). true uses SGR format, false uses X10 classic.
     public private(set) var mouseSGREncoding: Bool = false
 
+    /// DECCKM (`CSI ? 1 h/l`), application cursor keys. While on, an unmodified arrow, Home
+    /// or End is sent as `ESC O x`. That is the form terminfo's `kcuu1` & co. declare for
+    /// `xterm-256color`, and the only one an ncurses program recognizes after `smkx`.
+    public private(set) var applicationCursorKeys: Bool = false
+
     /// Charset designation (`ESC ( <f>` / `ESC ) <f>`) and the active GL slot (SI/SO).
     /// `'B'` (0x42) = US-ASCII; `'0'` (0x30) = DEC Special Graphics (line-drawing). When
     /// the active charset is Special Graphics, printable 0x5F…0x7E map to box/line glyphs.
@@ -226,6 +231,7 @@ public final class DamsonSession: ObservableObject {
         if !grid.cursorVisible { out += "\u{1b}[?25l" }
         if grid.insertMode { out += "\u{1b}[4h" }
         if bracketedPasteEnabled { out += "\u{1b}[?2004h" }
+        if applicationCursorKeys { out += "\u{1b}[?1h" }
         if mouseReportingMode > 0 { out += "\u{1b}[?\(mouseReportingMode)h" }
         if mouseSGREncoding { out += "\u{1b}[?1006h" }
         if grid.hasUsedSyncOutput {
@@ -248,6 +254,12 @@ public final class DamsonSession: ObservableObject {
     /// Additional input beyond key events (e.g. text synthesized by the host).
     public func write(_ bytes: Data) {
         pty.write(bytes)
+    }
+
+    /// Send one unmodified arrow, Home or End key, whose CSI final byte is `final`
+    /// (`A`…`D`, `H`, `F`), in the form the program asked for.
+    public func writeCursorKey(_ final: UInt8) {
+        write(Data([0x1B, applicationCursorKeys ? 0x4F : 0x5B, final]))
     }
 
     /// The child shell's current working directory (for session restore). nil on failure.
@@ -614,6 +626,7 @@ public final class DamsonSession: ObservableObject {
         func report(_ on: Bool) -> Int { on ? 1 : 2 }
         guard isPrivate else { return mode == 4 ? report(grid.insertMode) : 0 }   // IRM
         switch mode {
+        case 1: return report(applicationCursorKeys)
         case 7: return report(grid.autoWrap)
         case 25: return report(grid.cursorVisible)
         case 47, 1047, 1049: return report(grid.isAltScreenActive)
@@ -699,6 +712,8 @@ public final class DamsonSession: ObservableObject {
         guard privateMarker == 0x3F else { return }
         for p in params where p > 0 {
             switch p {
+            case 1:
+                applicationCursorKeys = set
             case 7:
                 grid.setAutoWrap(set)
             case 25:
@@ -839,6 +854,7 @@ extension DamsonSession: VTParserDelegate {
             // / sync-output still active. (hasUsedSyncOutput is a sticky per-session hint
             // and intentionally not reset.)
             bracketedPasteEnabled = false
+            applicationCursorKeys = false
             mouseReportingMode = 0
             mouseSGREncoding = false
             grid.inSyncOutputMode = false
