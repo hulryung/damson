@@ -976,7 +976,13 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 guard let bytes = keyNameToBytes(name) else {
                     return .err("unknown key name: \(name)")
                 }
-                sequence.append(contentsOf: bytes)
+                // A cursor key follows the pane's cursor-key mode, as a typed one does.
+                if session.applicationCursorKeys, bytes.count == 3, bytes[0] == 0x1B, bytes[1] == 0x5B,
+                   [0x41, 0x42, 0x43, 0x44, 0x46, 0x48].contains(bytes[2]) {
+                    sequence.append(contentsOf: [0x1B, 0x4F, bytes[2]])
+                } else {
+                    sequence.append(contentsOf: bytes)
+                }
             }
             session.write(sequence)
             return .ok()

@@ -44,6 +44,8 @@ and pane splits.
 Hold **⌘** over a web link or an existing local path to highlight it, then click
 to open it in the default app. You can click any highlighted row of a wrapped
 link, even when a terminal program handles mouse input.
+Links to other apps (`vscode:`, `ssh:`…) ask first, and files that would run, such as apps
+and scripts, are shown in Finder instead of being opened.
 Right-click a link to open or copy its address. On an existing
 file path or local `file://` URI, choose **Reveal in Finder** to open its containing
 folder with the file selected, or open the file and copy its path/URI. Relative

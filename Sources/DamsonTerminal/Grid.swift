@@ -836,6 +836,10 @@ public final class Grid {
                 }
             case 49:
                 pen.bg = nil
+            case 58:
+                // Underline color. Not drawn, but its operands have to be consumed: left in
+                // the list, `58;2;0;255;0` reads as faint followed by a full reset.
+                if let (_, skip) = extendedColor(params: params, from: i + 1) { i += skip }
             case 90...97:
                 pen.fg = .palette(p - 90 + 8)   // bright 8-15
             case 100...107:

@@ -10,10 +10,8 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
-      - name: Test crew, agent observation, and control protocol
-        run: swift test --filter 'DamsonCrewTests|DamsonAgentsTests|DamsonControlTests|DamsonComputerTests'
-      - name: Test workbench protocols and file targets
-        run: swift test --filter 'CommandLifecycleTests|ShellIntegrationTests|ContextMenuFileTests|FilePathDetectorTests|MultiRowURLDetectorTests'
+      - name: Run every Swift test
+        run: swift test
       - name: Test shell integration in real zsh, bash and fish PTYs
         run: |
           brew install bash fish

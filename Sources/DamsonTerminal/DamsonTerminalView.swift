@@ -887,7 +887,7 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
     @objc private func openContextURL(_ sender: NSMenuItem) {
         guard let url = sender.representedObject as? URL else { return }
         guard !url.isFileURL || ContextMenuFile.localURL(url) != nil else { NSSound.beep(); return }
-        if !NSWorkspace.shared.open(url) { NSSound.beep() }
+        LinkOpener.open(url)
     }
 
     @objc private func revealContextFile(_ sender: NSMenuItem) {
@@ -1233,7 +1233,7 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
                 return
             }
             if let open = session.onURLClick { open(target) }
-            else if !NSWorkspace.shared.open(target) { NSSound.beep() }
+            else { LinkOpener.open(target) }
             return
         }
         if draggingScrollbar {
@@ -2023,18 +2023,8 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
     /// Edit > Paste / Cmd+V. Clipboard text to the PTY. Wraps it in bracketed paste mode.
     @objc public func paste(_ sender: Any?) {
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
-        var data = Data()
-        if session.bracketedPasteEnabled {
-            data.append(contentsOf: [0x1B, 0x5B, 0x32, 0x30, 0x30, 0x7E]) // ESC[200~
-        }
-        if let utf8 = text.data(using: .utf8) {
-            data.append(utf8)
-        }
-        if session.bracketedPasteEnabled {
-            data.append(contentsOf: [0x1B, 0x5B, 0x32, 0x30, 0x31, 0x7E]) // ESC[201~
-        }
         snapToCursorOnUserInput()
-        session.write(data)
+        session.write(PasteEncoder.encode(text, bracketed: session.bracketedPasteEnabled))
     }
 
     /// App-injected hook for app-level key equivalents (tab nav, prompt jump,
@@ -2176,6 +2166,20 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
             return
         }
 
+        // F1–F12 and Option+Delete: AppKit has no text command for the former and hands the
+        // latter over as deleteWordBackward:, so neither reached the program.
+        if markedText.isEmpty {
+            let shift = mods.contains(.shift), option = mods.contains(.option), control = mods.contains(.control)
+            if let key = FunctionKey(keyCode: event.keyCode) {
+                session.write(Data(key.sequence(shift: shift, option: option, control: control)))
+                return
+            }
+            if event.keyCode == 51, option, !control {
+                session.write(Data([0x1B, 0x7F])) // ESC DEL — delete the previous word
+                return
+            }
+        }
+
         // Everything else: send to NSTextInputContext. Handles Korean/Japanese/
         // Chinese IME composition, plain input, Enter/Tab/arrows (the doCommand
         // path), Backspace (doCommand), etc. consistently.
@@ -2209,26 +2213,29 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
             session.write(Data([0x1B])) // ESC
         case #selector(NSResponder.moveUp(_:)),
              #selector(NSResponder.moveUpAndModifySelection(_:)):
-            session.write(Data([0x1B, 0x5B, 0x41]))
+            session.writeCursorKey(0x41)
         case #selector(NSResponder.moveDown(_:)),
              #selector(NSResponder.moveDownAndModifySelection(_:)):
-            session.write(Data([0x1B, 0x5B, 0x42]))
+            session.writeCursorKey(0x42)
         case #selector(NSResponder.moveLeft(_:)),
              #selector(NSResponder.moveLeftAndModifySelection(_:)):
-            session.write(Data([0x1B, 0x5B, 0x44]))
+            session.writeCursorKey(0x44)
         case #selector(NSResponder.moveRight(_:)),
              #selector(NSResponder.moveRightAndModifySelection(_:)):
-            session.write(Data([0x1B, 0x5B, 0x43]))
+            session.writeCursorKey(0x43)
         case #selector(NSResponder.scrollPageUp(_:)),
              #selector(NSResponder.pageUp(_:)):
             session.write(Data([0x1B, 0x5B, 0x35, 0x7E])) // PageUp
         case #selector(NSResponder.scrollPageDown(_:)),
              #selector(NSResponder.pageDown(_:)):
             session.write(Data([0x1B, 0x5B, 0x36, 0x7E])) // PageDown
-        case #selector(NSResponder.moveToBeginningOfLine(_:)):
-            session.write(Data([0x1B, 0x5B, 0x48])) // Home
-        case #selector(NSResponder.moveToEndOfLine(_:)):
-            session.write(Data([0x1B, 0x5B, 0x46])) // End
+        // The Home and End keys themselves arrive as the scrollTo… pair.
+        case #selector(NSResponder.moveToBeginningOfLine(_:)),
+             #selector(NSResponder.scrollToBeginningOfDocument(_:)):
+            session.writeCursorKey(0x48) // Home
+        case #selector(NSResponder.moveToEndOfLine(_:)),
+             #selector(NSResponder.scrollToEndOfDocument(_:)):
+            session.writeCursorKey(0x46) // End
         default:
             break // unknown command — ignore
         }
