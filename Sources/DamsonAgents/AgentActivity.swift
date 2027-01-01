@@ -6,8 +6,8 @@ import Foundation
 /// wording of a display string.
 public struct AgentActivity: Equatable {
     public enum Source: Equatable {
-        /// An OSC 777 report from the pane's own process (see docs/WORKBENCH.md).
-        case explicitReport(ReportedAgentState, at: Date?)
+        /// An OSC 777 or OSC 7501 report from the pane's own process (see docs/WORKBENCH.md).
+        case explicitReport(ReportedAgentState, at: Date?, message: String? = nil)
         /// Claude Code's session record, as the badge reads it.
         case claudeObservation(AgentBadge)
         /// A known agent launcher that has reported nothing. Never inferred to be done.
@@ -27,9 +27,9 @@ public struct AgentActivity: Equatable {
 
     /// An explicit report wins over an observation, which wins over the launcher; nil
     /// when the pane has nothing to do with an agent.
-    public static func classify(report: ReportedAgentState?, reportedAt: Date?,
+    public static func classify(report: ReportedAgentState?, reportedAt: Date?, message: String? = nil,
                                 badge: AgentBadge?, argv: [String]) -> AgentActivity? {
-        if let report { return AgentActivity(source: .explicitReport(report, at: reportedAt)) }
+        if let report { return AgentActivity(source: .explicitReport(report, at: reportedAt, message: message)) }
         if let badge { return AgentActivity(source: .claudeObservation(badge)) }
         let program = program(argv: argv)
         return knownLaunchers.contains(program) ? AgentActivity(source: .unreported(program: program)) : nil
@@ -38,8 +38,8 @@ public struct AgentActivity: Equatable {
     /// 0 = needs the user's input now, 1 = reported failure, 2 = everything else.
     public var attentionRank: Int {
         switch source {
-        case .explicitReport(.waiting, _), .claudeObservation(.waiting): return 0
-        case .explicitReport(.failed, _): return 1
+        case .explicitReport(.waiting, _, _), .claudeObservation(.waiting): return 0
+        case .explicitReport(.failed, _, _): return 1
         default: return 2
         }
     }
@@ -47,8 +47,8 @@ public struct AgentActivity: Equatable {
     /// "state · source · cwd" — the line under the pane title.
     public func detail(cwd: String, formatTime: (Date) -> String) -> String {
         switch source {
-        case let .explicitReport(state, at):
-            return "\(state.rawValue) · explicit report\(at.map { " at \(formatTime($0))" } ?? "") · \(cwd)"
+        case let .explicitReport(state, at, message):
+            return "\(state.rawValue)\(message.map { ": \($0)" } ?? "") · explicit report\(at.map { " at \(formatTime($0))" } ?? "") · \(cwd)"
         case let .claudeObservation(badge):
             return "\(badge.describedAs) · Claude observation · \(cwd)"
         case let .unreported(program):

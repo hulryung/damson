@@ -22,7 +22,11 @@ public struct AgentState: Equatable, Sendable {
 
     /// Statuses that mean the agent is supposed to be getting on with something. `idle` and
     /// `waiting` are resting states with their own reporting, so they can never stall.
-    public var isWorking: Bool { status == "busy" || status == "starting" }
+    /// `busy` is Claude Code's own word, `running` the one an explicit report uses.
+    public var isWorking: Bool { ["busy", "running", "starting"].contains(status) }
+
+    /// The turn is over, however it went.
+    static func isResting(_ status: String) -> Bool { ["idle", "completed", "failed"].contains(status) }
 
     public var isWaiting: Bool { status == "waiting" }
 }
@@ -92,7 +96,7 @@ public struct AgentBoard: Equatable {
             let previousStatus = state.status
             state.pid = line.pid ?? state.pid
             state.status = line.status ?? state.status
-            if state.status == "busy" { state.hasWorked = true }
+            if state.status == "busy" || state.status == "running" { state.hasWorked = true }
             if state.status != previousStatus {
                 // Progress restarts the clock, and makes it eligible to be reported again.
                 state.since = now
@@ -120,7 +124,7 @@ public struct AgentBoard: Equatable {
             // the user something is exactly the one they most want to hear about, and
             // reporting only `released` there left the task they were called for finishing
             // in silence.
-            if state.status == "idle", previousStatus != "idle", state.hasWorked {
+            if AgentState.isResting(state.status), !AgentState.isResting(previousStatus), state.hasWorked {
                 state.hasWorked = false          // so the next turn is reported too
                 agents[line.pane] = state
                 return .finishedTurn(state)
