@@ -315,6 +315,8 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
         addSubview(content)
         content.frame = bounds
 
+        registerForDraggedTypes([.fileURL])
+
         // underline/bar cursor overlay layer — placed on the host layer (same as the original).
         cursorLayer.zPosition = 100
         cursorLayer.isHidden = true
@@ -2025,6 +2027,40 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
         snapToCursorOnUserInput()
         session.write(PasteEncoder.encode(text, bracketed: session.bracketedPasteEnabled))
+    }
+
+    // MARK: - File drop
+
+    /// Copy or link only. Answering "move" would let the source delete the file, when all that
+    /// is taken from it is its path.
+    private func fileDropOperation(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let offered = sender.draggingSourceOperationMask
+        guard let operation = [NSDragOperation.copy, .link].first(where: offered.contains),
+              !droppedFileURLs(sender).isEmpty else { return [] }
+        return operation
+    }
+
+    private func droppedFileURLs(_ sender: NSDraggingInfo) -> [URL] {
+        let urls = sender.draggingPasteboard.readObjects(
+            forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [NSURL] ?? []
+        // Some sources hand over `file:///.file/id=…` references.
+        return urls.compactMap { $0.filePathURL }
+    }
+
+    public override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        fileDropOperation(sender)
+    }
+
+    /// Types the dropped files' paths into this pane, as a paste, and focuses it.
+    public override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let text = DroppedFiles.text(for: droppedFileURLs(sender))
+        guard !text.isEmpty else { return false }
+        window?.makeFirstResponder(self)
+        // A half-typed syllable goes in front of the path, where it is drawn.
+        commitMarkedTextForFocusLoss()
+        snapToCursorOnUserInput()
+        session.write(PasteEncoder.encode(text, bracketed: session.bracketedPasteEnabled))
+        return true
     }
 
     /// App-injected hook for app-level key equivalents (tab nav, prompt jump,
