@@ -42,6 +42,12 @@ final class PaletteSearchTests: XCTestCase {
         let items = [C(title: "Pane: Café", detail: "/Users/Me/Résumé")]
         XCTAssertEqual(PaletteSearch.rank(items, query: "CAFE resume"), [0])
     }
+
+    func testAliasMatchesLikeTheTitle() {
+        let items = [C(title: "Pane: build", detail: "~/dev/split"), C(title: "좌우로 분할", detail: "윈도우", alias: "Split Horizontally")]
+        XCTAssertEqual(PaletteSearch.rank(items, query: "split"), [1, 0])
+        XCTAssertEqual(PaletteSearch.rank(items, query: "분할"), [1])
+    }
 }
 
 final class ShortcutFormatTests: XCTestCase {

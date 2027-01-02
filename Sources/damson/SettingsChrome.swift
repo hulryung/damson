@@ -116,7 +116,7 @@ struct SettingsSection<Content: View>: View {
             content
         } header: {
             HStack(spacing: 8) {
-                Text(title)
+                Text(localized(title))
                 Spacer()
                 let changed = model.modifiedCount(page, title)
                 if changed > 0 {
@@ -126,7 +126,7 @@ struct SettingsSection<Content: View>: View {
                     Button("Reset") { model.reset(page, section: title) }
                         .buttonStyle(.link)
                         .font(.caption)
-                        .help("Reset the settings in \(title) to their defaults")
+                        .help("Reset the settings in \(localized(title)) to their defaults")
                 }
             }
         }
@@ -176,12 +176,12 @@ struct SettingsSidebar: View {
     @State private var query = ""
 
     var body: some View {
-        let results = SettingsCatalog.search(query)
+        let results = SettingsCatalog.search(query, translate: localized)
         List(selection: Binding(get: { query.isEmpty ? model.page : nil },
                                 set: { if let p = $0 { model.page = p } })) {
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
                 ForEach(SettingsPage.allCases) { page in
-                    Label(page.title, systemImage: page.symbol).tag(page)
+                    Label(localized(page.title), systemImage: page.symbol).tag(page)
                 }
             } else if results.isEmpty {
                 Text("No matching settings")
@@ -190,8 +190,8 @@ struct SettingsSidebar: View {
                 ForEach(results) { item in
                     Button { model.reveal(item) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title)
-                            Text("\(item.page.title) › \(item.section)")
+                            Text(localized(item.title))
+                            Text(verbatim: "\(localized(item.page.title)) › \(localized(item.section))")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }

@@ -822,51 +822,51 @@ public final class DamsonSurfaceView: NSView, NSTextInputClient {
                 // A file URI may carry a compiler-style `:line:col` suffix.
                 var location = ContextMenuFile.location(for: url)
                 let local = location?.url
-                add("Open File", #selector(openContextURL(_:)), enabled: local != nil, payload: local)
-                add("Reveal in Finder", #selector(revealContextFile(_:)), enabled: local != nil, payload: local)
-                add("Quick Look", #selector(previewContextFile(_:)), enabled: local != nil, payload: local)
+                add(String(localized: "Open File"), #selector(openContextURL(_:)), enabled: local != nil, payload: local)
+                add(String(localized: "Reveal in Finder"), #selector(revealContextFile(_:)), enabled: local != nil, payload: local)
+                add(String(localized: "Quick Look"), #selector(previewContextFile(_:)), enabled: local != nil, payload: local)
                 if location?.line == nil {
                     location?.line = info.line
                     location?.column = info.column
                 }
-                add("Open in Editor", #selector(editContextFile(_:)),
+                add(String(localized: "Open in Editor"), #selector(editContextFile(_:)),
                     enabled: local.map(ContextMenuFile.isLikelyText) ?? false, payload: location.map(ContextFileLocation.init))
                 let folder = local.map { url -> URL in
                     var isDirectory: ObjCBool = false
                     let exists = FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
                     return exists && isDirectory.boolValue ? url : url.deletingLastPathComponent()
                 }
-                add("New Terminal Here", #selector(newTerminalAtContextFolder(_:)), enabled: folder != nil, payload: folder)
-                add("Copy File Path", #selector(copyContextValue(_:)), payload: url.path)
-                add("Copy File URI", #selector(copyContextValue(_:)), payload: url.absoluteString)
+                add(String(localized: "New Terminal Here"), #selector(newTerminalAtContextFolder(_:)), enabled: folder != nil, payload: folder)
+                add(String(localized: "Copy File Path"), #selector(copyContextValue(_:)), payload: url.path)
+                add(String(localized: "Copy File URI"), #selector(copyContextValue(_:)), payload: url.absoluteString)
             } else {
-                add("Open Link", #selector(openContextURL(_:)), payload: url)
-                add("Copy Link Address", #selector(copyContextValue(_:)), payload: url.absoluteString)
+                add(String(localized: "Open Link"), #selector(openContextURL(_:)), payload: url)
+                add(String(localized: "Copy Link Address"), #selector(copyContextValue(_:)), payload: url.absoluteString)
             }
             menu.addItem(.separator())
         }
 
-        add(String(localized: "menu.copy", defaultValue: "Copy"), #selector(copy(_:)),
+        add(String(localized: "Copy"), #selector(copy(_:)),
             enabled: selectedText() != nil)
-        add(String(localized: "menu.paste", defaultValue: "Paste"), #selector(paste(_:)),
+        add(String(localized: "Paste"), #selector(paste(_:)),
             enabled: !(NSPasteboard.general.string(forType: .string) ?? "").isEmpty)
-        add("Select All", #selector(selectAll(_:)))
-        add("Copy Last Command Output", #selector(copyLastCommandOutput(_:)),
+        add(String(localized: "Select All"), #selector(selectAll(_:)))
+        add(String(localized: "Copy Last Command Output"), #selector(copyLastCommandOutput(_:)),
             enabled: !session.promptMarks.isEmpty)
         menu.addItem(.separator())
-        add(String(localized: "menu.find", defaultValue: "Find…"), #selector(performFindPanelAction(_:)))
-        add("Return to Prompt", #selector(returnToContextPrompt(_:)))
+        add(String(localized: "Find…"), #selector(performFindPanelAction(_:)))
+        add(String(localized: "Return to Prompt"), #selector(returnToContextPrompt(_:)))
 
         if let cwd = session.currentDirectory ?? session.currentWorkingDirectory,
            let directory = ContextMenuFile.localURL(URL(fileURLWithPath: cwd)) {
             menu.addItem(.separator())
-            add("Open Working Folder in Finder", #selector(openContextURL(_:)), payload: directory)
-            add("Copy Working Folder Path", #selector(copyContextValue(_:)), payload: directory.path)
+            add(String(localized: "Open Working Folder in Finder"), #selector(openContextURL(_:)), payload: directory)
+            add(String(localized: "Copy Working Folder Path"), #selector(copyContextValue(_:)), payload: directory.path)
         }
         menu.addItem(.separator())
-        add(String(localized: "menu.splitH", defaultValue: "Split Horizontally"),
+        add(String(localized: "Split Horizontally"),
             NSSelectorFromString("splitPaneHorizontally:"), responderAction: true)
-        add(String(localized: "menu.splitV", defaultValue: "Split Vertically"),
+        add(String(localized: "Split Vertically"),
             NSSelectorFromString("splitPaneVertically:"), responderAction: true)
         return menu
     }

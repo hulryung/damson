@@ -16,9 +16,9 @@ public enum CursorMotionStyle: String, CaseIterable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .none:   return "Jump"
-        case .smooth: return "Smooth"
-        case .trail:  return "Smooth with trail"
+        case .none:   return String(localized: "Jump")
+        case .smooth: return String(localized: "Smooth")
+        case .trail:  return String(localized: "Smooth with trail")
         }
     }
 

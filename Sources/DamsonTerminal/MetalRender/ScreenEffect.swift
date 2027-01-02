@@ -24,21 +24,21 @@ public enum ScreenEffect: String, CaseIterable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .none: return "None"
-        case .crt: return "CRT (scanlines + glow)"
-        case .apertureGrille: return "CRT Trinitron (RGB aperture grille)"
-        case .greenPhosphor: return "Green Phosphor (green monochrome CRT)"
-        case .amberPhosphor: return "Amber Phosphor (amber monochrome CRT)"
-        case .vhs: return "VHS (color fringe + grain)"
-        case .grayscale: return "Grayscale (black & white)"
-        case .sepia: return "Sepia (vintage warm)"
-        case .blueprint: return "Blueprint (blue monochrome)"
-        case .bloom: return "Bloom (soft glow)"
-        case .pixelate: return "Pixelate (chunky retro blocks)"
-        case .invert: return "Invert (negative)"
-        case .rainGlass: return "Rain on Glass (drops + condensation)"
-        case .snowfall: return "Snowfall (drifting flakes)"
-        case .underwater: return "Underwater (waves + bubbles)"
+        case .none: return String(localized: "None")
+        case .crt: return String(localized: "CRT (scanlines + glow)")
+        case .apertureGrille: return String(localized: "CRT Trinitron (RGB aperture grille)")
+        case .greenPhosphor: return String(localized: "Green Phosphor (green monochrome CRT)")
+        case .amberPhosphor: return String(localized: "Amber Phosphor (amber monochrome CRT)")
+        case .vhs: return String(localized: "VHS (color fringe + grain)")
+        case .grayscale: return String(localized: "Grayscale (black & white)")
+        case .sepia: return String(localized: "Sepia (vintage warm)")
+        case .blueprint: return String(localized: "Blueprint (blue monochrome)")
+        case .bloom: return String(localized: "Bloom (soft glow)")
+        case .pixelate: return String(localized: "Pixelate (chunky retro blocks)")
+        case .invert: return String(localized: "Invert (negative)")
+        case .rainGlass: return String(localized: "Rain on Glass (drops + condensation)")
+        case .snowfall: return String(localized: "Snowfall (drifting flakes)")
+        case .underwater: return String(localized: "Underwater (waves + bubbles)")
         }
     }
 

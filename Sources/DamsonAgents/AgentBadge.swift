@@ -59,11 +59,11 @@ public enum AgentBadge: String {
     /// Spoken/AX description, and the tab-title suffix.
     public var describedAs: String {
         switch self {
-        case .busy: return "working"
-        case .shell: return "running a command"
-        case .idle: return "idle"
-        case .waiting: return "waiting for you"
-        case .starting: return "starting"
+        case .busy: return String(localized: "working")
+        case .shell: return String(localized: "running a command")
+        case .idle: return String(localized: "idle")
+        case .waiting: return String(localized: "waiting for you")
+        case .starting: return String(localized: "starting")
         }
     }
 

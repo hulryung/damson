@@ -249,12 +249,15 @@ public enum SettingsCatalog {
     /// Items matching every whitespace-separated word of `query` (case- and
     /// diacritic-insensitive, prefix or substring) against the title, section, page and
     /// keywords. Title hits rank before keyword-only hits; catalogue order breaks ties.
-    public static func search(_ query: String) -> [SettingItem] {
+    /// `translate` gives the text the window shows for an English one; both are searched, so
+    /// a Korean window answers to "cursor" and "커서" alike.
+    public static func search(_ query: String, translate: (String) -> String = { $0 }) -> [SettingItem] {
         let words = query.split(whereSeparator: \.isWhitespace).map { fold(String($0)) }
         guard !words.isEmpty else { return [] }
         let scored: [(SettingItem, Int)] = all.compactMap { item in
-            let title = fold(item.title)
-            let rest = ([item.section, item.page.title] + item.keywords).map(fold).joined(separator: " ")
+            let title = fold(item.title + " " + translate(item.title))
+            let rest = ([item.section, translate(item.section), item.page.title, translate(item.page.title)]
+                        + item.keywords).map(fold).joined(separator: " ")
             var titleHits = 0
             for w in words {
                 if title.contains(w) { titleHits += 1 } else if !rest.contains(w) { return nil }
@@ -311,9 +314,9 @@ public enum SettingsCatalog {
 
         public var errorDescription: String? {
             switch self {
-            case .notASettingsFile: return "This file is not a Damson settings file."
+            case .notASettingsFile: return String(localized: "This file is not a Damson settings file.")
             case .newerVersion(let v):
-                return "This file was saved by a newer Damson (format \(v)). Update Damson to import it."
+                return String(localized: "This file was saved by a newer Damson (format \(v)). Update Damson to import it.")
             }
         }
     }

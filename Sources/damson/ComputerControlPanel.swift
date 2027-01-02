@@ -6,7 +6,7 @@ import DamsonComputer
 @MainActor
 final class ComputerControlPanel: NSWindowController {
     static let shared = ComputerControlPanel()
-    private let status = NSTextField(wrappingLabelWithString: "Checking computer helper…")
+    private let status = NSTextField(wrappingLabelWithString: String(localized: "Checking computer helper…"))
     private var timer: Timer?
     private var loading = false
     private var observedHelperURL: URL?
@@ -18,7 +18,7 @@ final class ComputerControlPanel: NSWindowController {
     private init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 560),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "Computer Control"
+        window.title = String(localized: "Computer Control")
         super.init(window: window)
         let stack = NSStackView()
         stack.orientation = .vertical
@@ -27,28 +27,28 @@ final class ComputerControlPanel: NSWindowController {
         stack.translatesAutoresizingMaskIntoConstraints = false
         status.font = .systemFont(ofSize: 14)
         stack.addArrangedSubview(status)
-        let note = NSTextField(wrappingLabelWithString: "One task can control the desktop at a time. Moving the mouse or typing stops an active session. Resume explicitly when you are ready.")
+        let note = NSTextField(wrappingLabelWithString: String(localized: "One task can control the desktop at a time. Moving the mouse or typing stops an active session. Resume explicitly when you are ready."))
         note.textColor = .secondaryLabelColor
         stack.addArrangedSubview(note)
         let controls = NSStackView()
-        for (title, action) in [("Start Helper", #selector(startHelper)), ("Stop", #selector(stop)),
-                                ("Resume", #selector(resume)), ("Set Up Permissions…", #selector(permissions))] {
+        for (title, action) in [(localized("Start Helper"), #selector(startHelper)), (localized("Stop"), #selector(stop)),
+                                (localized("Resume"), #selector(resume)), (localized("Set Up Permissions…"), #selector(permissions))] {
             controls.addArrangedSubview(NSButton(title: title, target: self, action: action))
         }
         stack.addArrangedSubview(controls)
-        let permissionTitle = NSTextField(labelWithString: "macOS Permissions")
+        let permissionTitle = NSTextField(labelWithString: String(localized: "macOS Permissions"))
         permissionTitle.font = .boldSystemFont(ofSize: 13)
         stack.addArrangedSubview(permissionTitle)
         let settings = NSStackView()
-        settings.addArrangedSubview(NSButton(title: "Accessibility Settings…", target: self, action: #selector(openAccessibility)))
-        settings.addArrangedSubview(NSButton(title: "Screen Recording Settings…", target: self, action: #selector(openScreenRecording)))
+        settings.addArrangedSubview(NSButton(title: String(localized: "Accessibility Settings…"), target: self, action: #selector(openAccessibility)))
+        settings.addArrangedSubview(NSButton(title: String(localized: "Screen Recording Settings…"), target: self, action: #selector(openScreenRecording)))
         stack.addArrangedSubview(settings)
-        let permissionHelp = NSTextField(wrappingLabelWithString: "Use Set Up Permissions to request access from the helper and add it to macOS settings. The setup window shows the exact helper path and can copy it for the + dialog.")
+        let permissionHelp = NSTextField(wrappingLabelWithString: String(localized: "Use Set Up Permissions to request access from the helper and add it to macOS settings. The setup window shows the exact helper path and can copy it for the + dialog."))
         permissionHelp.textColor = .secondaryLabelColor
         stack.addArrangedSubview(permissionHelp)
         let files = NSStackView()
-        files.addArrangedSubview(NSButton(title: "Show Helper in Finder", target: self, action: #selector(showHelper)))
-        files.addArrangedSubview(NSButton(title: "Show Session Logs", target: self, action: #selector(showLogs)))
+        files.addArrangedSubview(NSButton(title: String(localized: "Show Helper in Finder"), target: self, action: #selector(showHelper)))
+        files.addArrangedSubview(NSButton(title: String(localized: "Show Session Logs"), target: self, action: #selector(showLogs)))
         stack.addArrangedSubview(files)
         window.contentView?.addSubview(stack)
         if let content = window.contentView {
@@ -84,7 +84,7 @@ final class ComputerControlPanel: NSWindowController {
     @objc private func startHelper() {
         let helper = helperURL
         guard FileManager.default.fileExists(atPath: helper.path) else {
-            status.stringValue = "The helper is not bundled in this build. Use scripts/build-app.sh to build the complete app."
+            status.stringValue = String(localized: "The helper is not bundled in this build. Use scripts/build-app.sh to build the complete app.")
             return
         }
         let config = NSWorkspace.OpenConfiguration()
@@ -108,8 +108,8 @@ final class ComputerControlPanel: NSWindowController {
         let helper = helperURL
         guard FileManager.default.fileExists(atPath: helper.path) else {
             let alert = NSAlert()
-            alert.messageText = "Computer helper is not installed"
-            alert.informativeText = "Use a Damson build that includes Damson Computer."
+            alert.messageText = String(localized: "Computer helper is not installed")
+            alert.informativeText = String(localized: "Use a Damson build that includes Damson Computer.")
             alert.runModal()
             return
         }
@@ -139,22 +139,25 @@ final class ComputerControlPanel: NSWindowController {
                 do {
                     let data = try ComputerTransport.call(ComputerRequest(command: "status"))
                     let response = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-                    guard let result = response?["result"] as? [String: Any] else { return ("Invalid helper response.", nil) }
+                    guard let result = response?["result"] as? [String: Any] else { return (String(localized: "Invalid helper response."), nil) }
                     let permissions = result["permissions"] as? [String: Any] ?? [:]
-                    let access = permissions["accessibility"] as? Bool == true ? "allowed" : "needed"
-                    let screen = permissions["screenRecording"] as? Bool == true ? "allowed" : "needed"
+                    let access = permissions["accessibility"] as? Bool == true ? String(localized: "allowed") : String(localized: "needed")
+                    let screen = permissions["screenRecording"] as? Bool == true ? String(localized: "allowed") : String(localized: "needed")
                     let state: String
                     if result["paused"] as? Bool == true {
                         let interrupted = (result["pauseReason"] as? String)?.hasPrefix("external_input:") == true
-                        state = interrupted ? "Paused — mouse or keyboard activity interrupted the task."
-                            : "Paused — desktop control is stopped."
+                        state = interrupted ? String(localized: "Paused — mouse or keyboard activity interrupted the task.")
+                            : String(localized: "Paused — desktop control is stopped.")
                     } else if let session = result["session"] as? [String: Any] {
-                        state = "In use: \(session["owner"] ?? "")\nTarget app PID: \(session["pid"] ?? "")"
-                    } else { state = "Ready — no task owns the desktop." }
+                        state = String(localized: "In use: \(String(describing: session["owner"] ?? ""))") + "\n"
+                            + String(localized: "Target app PID: \(String(describing: session["pid"] ?? ""))")
+                    } else { state = String(localized: "Ready — no task owns the desktop.") }
                     let path = permissions["helperPath"] as? String
                     let url = path.map { URL(fileURLWithPath: $0) }
-                    return ("\(state)\n\nAccessibility: \(access)\nScreen Recording: \(screen)\n\nHelper: \(path ?? "unknown")", url)
-                } catch { return ("Helper is stopped or unavailable.\nStart Helper to enable computer control.", nil) }
+                    let lines = [state, "", String(localized: "Accessibility: \(access)"), String(localized: "Screen Recording: \(screen)"),
+                                 "", String(localized: "Helper: \(path ?? String(localized: "unknown"))")]
+                    return (lines.joined(separator: "\n"), url)
+                } catch { return (String(localized: "Helper is stopped or unavailable.") + "\n" + String(localized: "Start Helper to enable computer control."), nil) }
             }.value
             status.stringValue = snapshot.0
             if let url = snapshot.1 { observedHelperURL = url }

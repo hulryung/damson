@@ -195,7 +195,7 @@ struct AppAction {
         let cmdCtrl: NSEvent.ModifierFlags = [.command, .control]
         func a(_ id: ID, _ title: String, _ cat: String, _ chord: KeyChord,
                view: ViewAction? = nil) -> AppAction {
-            AppAction(id: id, title: title, category: cat, defaultChord: chord, viewAction: view)
+            AppAction(id: id, title: localized(title), category: cat, defaultChord: chord, viewAction: view)
         }
         return [
             a(.commandPalette, "Command Palette…", "Application", .c("p", cmdShift)),

@@ -63,12 +63,12 @@ enum LinkOpener {
 
     private static func confirm(_ url: URL) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Open this link in another app?"
+        alert.messageText = String(localized: "Open this link in another app?")
         // `absoluteString` is percent-encoded, so nothing in it can hide or reorder text.
         let address = url.absoluteString
         alert.informativeText = address.count > 300 ? address.prefix(300) + "…" : address
-        alert.addButton(withTitle: "Open")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Open"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 }

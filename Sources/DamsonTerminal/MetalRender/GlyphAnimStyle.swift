@@ -21,33 +21,33 @@ public enum GlyphAnimStyle: String, CaseIterable, Sendable {
 
     public func appearDisplayName() -> String {
         switch self {
-        case .none:     return "None"
-        case .fade:     return "Fade in"
-        case .pop:      return "Pop (springing out)"
-        case .slide:    return "Slide up (rising in)"
-        case .typewriter: return "Typewriter (stamping down)"
-        case .flip:     return "Flip (turning in)"
-        case .drop:     return "Drop (falling in with a bounce)"
-        case .dissolve: return "Dissolve (gathering in)"
-        case .burn:     return "Burn (igniting in)"
-        case .glitch:   return "Glitch (tearing in)"
-        case .burst:    return "Burst (colorful gather-in)"
+        case .none:     return String(localized: "None")
+        case .fade:     return String(localized: "Fade in")
+        case .pop:      return String(localized: "Pop (springing out)")
+        case .slide:    return String(localized: "Slide up (rising in)")
+        case .typewriter: return String(localized: "Typewriter (stamping down)")
+        case .flip:     return String(localized: "Flip (turning in)")
+        case .drop:     return String(localized: "Drop (falling in with a bounce)")
+        case .dissolve: return String(localized: "Dissolve (gathering in)")
+        case .burn:     return String(localized: "Burn (igniting in)")
+        case .glitch:   return String(localized: "Glitch (tearing in)")
+        case .burst:    return String(localized: "Burst (colorful gather-in)")
         }
     }
 
     public func disappearDisplayName() -> String {
         switch self {
-        case .none:     return "None"
-        case .fade:     return "Fade out"
-        case .pop:      return "Collapse (shrinking away)"
-        case .slide:    return "Slide down (dropping out)"
-        case .typewriter: return "Unstamp (lifting off)"
-        case .flip:     return "Flip (turning away)"
-        case .drop:     return "Drop (falling away)"
-        case .dissolve: return "Dissolve (scattering away)"
-        case .burn:     return "Burn (charring away)"
-        case .glitch:   return "Glitch (tearing apart)"
-        case .burst:    return "Burst (colorful burst-out)"
+        case .none:     return String(localized: "None")
+        case .fade:     return String(localized: "Fade out")
+        case .pop:      return String(localized: "Collapse (shrinking away)")
+        case .slide:    return String(localized: "Slide down (dropping out)")
+        case .typewriter: return String(localized: "Unstamp (lifting off)")
+        case .flip:     return String(localized: "Flip (turning away)")
+        case .drop:     return String(localized: "Drop (falling away)")
+        case .dissolve: return String(localized: "Dissolve (scattering away)")
+        case .burn:     return String(localized: "Burn (charring away)")
+        case .glitch:   return String(localized: "Glitch (tearing apart)")
+        case .burst:    return String(localized: "Burst (colorful burst-out)")
         }
     }
 

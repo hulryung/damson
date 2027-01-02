@@ -13,7 +13,7 @@ final class ProjectSummary: NSWindowController {
     init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 400),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        window.title = "Project Summary"
+        window.title = String(localized: "Project Summary")
         window.isReleasedWhenClosed = false
         super.init(window: window)
         text.isEditable = false
@@ -24,7 +24,7 @@ final class ProjectSummary: NSWindowController {
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
         scroll.documentView = text
-        let refresh = NSButton(title: "Refresh", target: self, action: #selector(reload))
+        let refresh = NSButton(title: String(localized: "Refresh"), target: self, action: #selector(reload))
         let stack = NSStackView(views: [refresh, scroll])
         stack.orientation = .vertical
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -51,7 +51,7 @@ final class ProjectSummary: NSWindowController {
         let request = UUID()
         generation = request
         let pid = processGroup()
-        text.string = "\(folder)\n\nLoading…"
+        text.string = "\(folder)\n\n" + localized("Loading…")
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let report = ProjectSnapshot.collect(folder: folder, processGroup: pid).render()
             DispatchQueue.main.async {

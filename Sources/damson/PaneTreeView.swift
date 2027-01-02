@@ -1473,7 +1473,7 @@ final class PaneTreeView: NSView {
     private func configureAccessibility() {
         if case .split = root.kind {
             setAccessibilityRole(.splitGroup)
-            setAccessibilityRoleDescription("split panes")
+            setAccessibilityRoleDescription(localized("split panes"))
             setAccessibilityElement(true)
         } else {
             setAccessibilityRole(.group)
@@ -1527,7 +1527,7 @@ private final class PaneLeafWrapper: NSView {
         // a container so the terminal surface child stays reachable — we do NOT mark the wrapper
         // itself a leaf element, which would hide the surface.
         setAccessibilityRole(.group)
-        setAccessibilityRoleDescription("terminal pane")
+        setAccessibilityRoleDescription(localized("terminal pane"))
 
         // Focus-follows-mouse: hover over a pane to activate it. The terminal
         // surface sits on top with its own tracking areas, but tracking areas are
@@ -1549,7 +1549,7 @@ private final class PaneLeafWrapper: NSView {
     /// back to the working directory's last path component, then a generic name; the active
     /// pane is tagged "(active)" so VoiceOver announces which pane has focus.
     override func accessibilityLabel() -> String? {
-        var name = "Terminal pane"
+        var name = localized("Terminal pane")
         if case .leaf(let session, _) = leaf.kind {
             let title = session.title.trimmingCharacters(in: .whitespacesAndNewlines)
             if !title.isEmpty {
@@ -1563,7 +1563,7 @@ private final class PaneLeafWrapper: NSView {
             // VoiceOver gets the word, not the glyph — "?" spoken aloud is useless.
             name += " — \(agentBadge.describedAs)"
         }
-        return isActive ? "\(name) (active)" : name
+        return isActive ? String(localized: "\(name) (active)") : name
     }
 
     /// When the cursor enters this pane (setting on + key window), make it the active
@@ -1966,7 +1966,7 @@ private final class DividerView: NSView {
         // follows the divider's own orientation (a horizontal split's vertical divider is a .vertical
         // splitter, and vice-versa).
         setAccessibilityRole(.splitter)
-        setAccessibilityLabel("Pane divider")
+        setAccessibilityLabel(localized("Pane divider"))
         setAccessibilityElement(true)
         updateAccessibilityOrientation()
     }

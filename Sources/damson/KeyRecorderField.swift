@@ -26,7 +26,7 @@ struct KeyRecorderField: NSViewRepresentable {
     func updateNSView(_ v: RecorderView, context: Context) {
         v.onRecord = onRecord
         v.onRecordKeyCode = onRecordKeyCode
-        v.chordText = isDisabled ? "Disabled" : (displayText ?? chord?.display ?? "—")
+        v.chordText = isDisabled ? localized("Disabled") : (displayText ?? chord?.display ?? "—")
         v.isDisabledStyle = isDisabled
         v.needsDisplay = true
     }
@@ -97,7 +97,7 @@ struct KeyRecorderField: NSViewRepresentable {
             path.lineWidth = recording ? 1.5 : 1
             path.stroke()
 
-            let text = recording ? "Press shortcut…" : chordText
+            let text = recording ? localized("Press shortcut…") : chordText
             let color: NSColor = recording ? .secondaryLabelColor
                 : (isDisabledStyle ? .tertiaryLabelColor : .labelColor)
             let attrs: [NSAttributedString.Key: Any] = [

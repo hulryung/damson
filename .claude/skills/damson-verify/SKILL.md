@@ -47,6 +47,10 @@ osascript -e 'tell application "System Events" to tell (first process whose unix
   to click menu item "Restart Damson" of menu 1 of menu bar item "Damson" of menu bar 1'
 ```
 
+**Menu names follow the Mac's language.** On a Korean Mac that item is "Damson 재시작", and the
+script above finds nothing. Launch the dev instance in a known language instead:
+`open -n dist/Damson.app --args -AppleLanguages '(en)'` (or `'(ko)'` to look at the Korean).
+
 **Never send a blind `Cmd+Q` keystroke.** The user may be running this very session inside
 another damson window.
 

@@ -13,14 +13,17 @@ final class CommandPalette: NSWindowController, NSTableViewDataSource, NSTableVi
         let id: String
         let title: String
         let detail: String
+        /// Searched along with the title but not shown.
+        let alias: String
         let shortcut: String
         let isEnabled: Bool
         let run: () -> Void
-        init(title: String, detail: String, shortcut: String = "", isEnabled: Bool = true,
+        init(title: String, detail: String, alias: String = "", shortcut: String = "", isEnabled: Bool = true,
              id: String? = nil, run: @escaping () -> Void) {
             self.id = id ?? title + detail
             self.title = title
             self.detail = detail
+            self.alias = alias
             self.shortcut = shortcut
             self.isEnabled = isEnabled
             self.run = run
@@ -40,7 +43,7 @@ final class CommandPalette: NSWindowController, NSTableViewDataSource, NSTableVi
         panel.isReleasedWhenClosed = false
         super.init(window: panel)
         panel.delegate = self
-        search.placeholderString = "Search commands, tabs, or folders…"
+        search.placeholderString = String(localized: "Search commands, tabs, or folders…")
         search.delegate = self
         let scroll = NSScrollView()
         scroll.hasVerticalScroller = true
@@ -99,7 +102,7 @@ final class CommandPalette: NSWindowController, NSTableViewDataSource, NSTableVi
     private func updateResults() {
         let selected = filtered.indices.contains(table.selectedRow) ? filtered[table.selectedRow].id : nil
         let candidates = entries.map {
-            PaletteSearch.Candidate(title: $0.title, detail: $0.detail, isEnabled: $0.isEnabled)
+            PaletteSearch.Candidate(title: $0.title, detail: $0.detail, alias: $0.alias, isEnabled: $0.isEnabled)
         }
         filtered = PaletteSearch.rank(candidates, query: search.stringValue).map { entries[$0] }
         table.reloadData()
@@ -195,7 +198,7 @@ final class CommandPalette: NSWindowController, NSTableViewDataSource, NSTableVi
             }
             let shortcut = ShortcutFormat.display(keyEquivalent: item.keyEquivalent,
                                                   modifiers: item.keyEquivalentModifierMask.rawValue)
-            return [Entry(title: item.title, detail: path, shortcut: shortcut, isEnabled: enabled) { [weak origin, weak target] in
+            return [Entry(title: item.title, detail: path, alias: EnglishText.of(item.title), shortcut: shortcut, isEnabled: enabled) { [weak origin, weak target] in
                 guard let target else { NSSound.beep(); return }
                 origin?.makeKeyAndOrderFront(nil)
                 NSApp.sendAction(action, to: target, from: item)

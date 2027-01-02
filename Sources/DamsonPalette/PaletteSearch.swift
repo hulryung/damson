@@ -10,9 +10,13 @@ public enum PaletteSearch {
     public struct Candidate: Equatable {
         public var title: String
         public var detail: String
+        /// Another name for the title, searched as part of it: its English when the menus
+        /// are in another language.
+        public var alias: String
         public var isEnabled: Bool
-        public init(title: String, detail: String, isEnabled: Bool = true) {
+        public init(title: String, detail: String, alias: String = "", isEnabled: Bool = true) {
             self.title = title
+            self.alias = alias
             self.detail = detail
             self.isEnabled = isEnabled
         }
@@ -23,7 +27,7 @@ public enum PaletteSearch {
         let words = query.split(whereSeparator: \.isWhitespace).map { fold(String($0)) }
         let scored: [(index: Int, titleHits: Int, prefix: Bool, enabled: Bool)] =
             candidates.enumerated().compactMap { index, c in
-                let title = fold(c.title), detail = fold(c.detail)
+                let title = fold(c.alias.isEmpty ? c.title : c.title + " " + c.alias), detail = fold(c.detail)
                 var titleHits = 0
                 for w in words {
                     if title.contains(w) { titleHits += 1 } else if !detail.contains(w) { return nil }

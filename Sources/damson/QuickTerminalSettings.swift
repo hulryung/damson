@@ -40,8 +40,7 @@ struct QuickTerminalShortcutRow: View {
         // in-app shortcut bound to the same chord.
         let clashes = AppAction.all.filter { KeyBindingStore.shared.chord(for: $0.id) == chord }
         if !clashes.isEmpty {
-            problem = "\(chord.display) is already Damson's shortcut for "
-                + clashes.map(\.title).joined(separator: ", ") + ". Rebind it in Keys first, or pick another."
+            problem = String(localized: "\(chord.display) is already Damson's shortcut for \(clashes.map(\.title).joined(separator: ", ")). Rebind it in Keys first, or pick another.")
             return
         }
         problem = nil

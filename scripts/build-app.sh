@@ -102,6 +102,8 @@ with open(sys.argv[1], 'wb') as output:
         'CFBundlePackageType': 'APPL',
         'CFBundleShortVersionString': sys.argv[2],
         'CFBundleVersion': sys.argv[3],
+        'CFBundleDevelopmentRegion': 'en',
+        'CFBundleLocalizations': ['en', 'ko'],
         'LSMinimumSystemVersion': '13.0',
         'LSUIElement': True,
         'NSHighResolutionCapable': True,
@@ -153,6 +155,14 @@ sed -e "s|__MARKETING_VERSION__|$MARKETING_VERSION|g" \
 if [[ -f "$REPO_ROOT/Resources/Damson.icns" ]]; then
     cp "$REPO_ROOT/Resources/Damson.icns" "$RESOURCES_DIR/Damson.icns"
 fi
+
+# Translations, for the app and for the computer helper, which shows its own menu and window.
+mkdir -p "$COMPUTER_APP/Contents/Resources"
+for lproj in "$REPO_ROOT"/Resources/*.lproj; do
+    plutil -lint "$lproj/Localizable.strings" > /dev/null
+    cp -R "$lproj" "$RESOURCES_DIR/"
+    cp -R "$lproj" "$COMPUTER_APP/Contents/Resources/"
+done
 
 # Entitlements are applied at the sign step via codesign --entitlements — not embedded in the bundle.
 

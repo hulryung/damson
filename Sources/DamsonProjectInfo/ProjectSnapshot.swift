@@ -201,46 +201,47 @@ public struct ProjectSnapshot: Equatable {
     // MARK: - Rendering
 
     public func render() -> String {
-        var lines = ["Folder: \(folder)", ""]
+        var lines = [String(localized: "Folder: \(folder)"), ""]
         switch git {
-        case .folderMissing: lines.append("Git: folder no longer exists")
-        case .gitMissing: lines.append("Git: not installed (install the command line developer tools or Homebrew git)")
-        case .notRepository: lines.append("Git: this folder is not a repository")
-        case .notWorkTree: lines.append("Git: inside a Git directory or bare repository, no work tree")
-        case .failed(let reason): lines.append("Git: unavailable (\(reason))")
+        case .folderMissing: lines.append(String(localized: "Git: folder no longer exists"))
+        case .gitMissing: lines.append(String(localized: "Git: not installed (install the command line developer tools or Homebrew git)"))
+        case .notRepository: lines.append(String(localized: "Git: this folder is not a repository"))
+        case .notWorkTree: lines.append(String(localized: "Git: inside a Git directory or bare repository, no work tree"))
+        case .failed(let reason): lines.append(String(localized: "Git: unavailable (\(reason))"))
         case let .repository(root, branch, changes):
-            lines.append("Repository: \(root)")
+            lines.append(String(localized: "Repository: \(root)"))
             switch branch {
-            case .named(let name): lines.append("Branch: \(name)")
-            case .detached(let commit): lines.append("Branch: detached HEAD\(commit.map { " at \($0)" } ?? "")")
-            case .unavailable(let reason): lines.append("Branch: unavailable (\(reason))")
+            case .named(let name): lines.append(String(localized: "Branch: \(name)"))
+            case .detached(let commit): lines.append(commit.map { String(localized: "Branch: detached HEAD at \($0)") }
+                ?? String(localized: "Branch: detached HEAD"))
+            case .unavailable(let reason): lines.append(String(localized: "Branch: unavailable (\(reason))"))
             }
             switch changes {
-            case .count(let count): lines.append("Changed files: \(count)")
-            case .atLeast(let count): lines.append("Changed files: more than \(count) (status output too large to count)")
-            case .unavailable(let reason): lines.append("Changed files: unavailable (\(reason))")
+            case .count(let count): lines.append(String(localized: "Changed files: \(count)"))
+            case .atLeast(let count): lines.append(String(localized: "Changed files: more than \(count) (status output too large to count)"))
+            case .unavailable(let reason): lines.append(String(localized: "Changed files: unavailable (\(reason))"))
             }
         }
         lines.append("")
         switch listeners {
         case .ownershipUnknown:
-            lines.append("Listening services: process ownership unavailable for this session")
+            lines.append(String(localized: "Listening services: process ownership unavailable for this session"))
         case .processGone(let group):
-            lines.append("Listening services: foreground process group \(group) has exited")
+            lines.append(String(localized: "Listening services: foreground process group \(String(group)) has exited"))
         case let .unavailable(group, reason):
-            lines.append("Listening services of foreground process group \(group): unavailable (\(reason))")
+            lines.append(String(localized: "Listening services of foreground process group \(String(group)): unavailable (\(reason))"))
         case let .listed(group, found):
-            lines.append("TCP listeners of this pane's foreground job (process group \(group)):")
-            if found.isEmpty { lines.append("None found") }
+            lines.append(String(localized: "TCP listeners of this pane's foreground job (process group \(String(group))):"))
+            if found.isEmpty { lines.append(String(localized: "None found")) }
             lines += found.map { "• \($0.address)  \($0.command.isEmpty ? "pid" : $0.command) \($0.pid)" }
             let ports = Self.browserCandidatePorts(found)
             if !ports.isEmpty {
-                lines += ["", "Try in browser (HTTP protocol not verified):"]
+                lines += ["", String(localized: "Try in browser (HTTP protocol not verified):")]
                 lines += ports.map { "http://localhost:\($0)" }
             }
-            if !found.isEmpty { lines.append("TCP listeners are not necessarily HTTP services.") }
+            if !found.isEmpty { lines.append(String(localized: "TCP listeners are not necessarily HTTP services.")) }
         }
-        lines += ["", "Snapshot only; Refresh checks this same folder again."]
+        lines += ["", String(localized: "Snapshot only; Refresh checks this same folder again.")]
         return lines.joined(separator: "\n")
     }
 }

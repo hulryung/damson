@@ -93,11 +93,11 @@ final class DamsonUpdater: NSObject, ObservableObject {
         guard updatesEnabled, window.attachedSheet == nil,
               UserDefaults.standard.object(forKey: Self.autoUpdateKey) == nil else { return }
         let alert = NSAlert()
-        alert.messageText = "Check for updates automatically?"
-        alert.informativeText = "Damson can look for a new version once a day and tell you when there is one. "
-            + "Nothing is installed until you agree. You can change this in Settings ▸ Advanced."
-        alert.addButton(withTitle: "Check Automatically")
-        alert.addButton(withTitle: "Not Now")
+        alert.messageText = String(localized: "Check for updates automatically?")
+        alert.informativeText = localized("Damson can look for a new version once a day and tell you when there is one. "
+            + "Nothing is installed until you agree. You can change this in Settings ▸ Advanced.")
+        alert.addButton(withTitle: String(localized: "Check Automatically"))
+        alert.addButton(withTitle: String(localized: "Not Now"))
         // The sheet can appear while the user is already typing a command; Return or Esc
         // meant for the shell must not answer it.
         alert.buttons.forEach { $0.keyEquivalent = "" }

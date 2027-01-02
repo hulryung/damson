@@ -14,13 +14,13 @@ enum PaneLayoutTemplate: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .columns2060:    return "Columns 20 / 60 / 20"
-        case .columns2:       return "Two Columns"
-        case .columns3:       return "Three Columns"
-        case .rows2:          return "Two Rows"
-        case .grid2x2:        return "2×2 Grid"
-        case .mainRight:      return "Main + Right"
-        case .mainLeftStack:  return "Main + Stacked Right"
+        case .columns2060:    return String(localized: "Columns 20 / 60 / 20")
+        case .columns2:       return String(localized: "Two Columns")
+        case .columns3:       return String(localized: "Three Columns")
+        case .rows2:          return String(localized: "Two Rows")
+        case .grid2x2:        return String(localized: "2×2 Grid")
+        case .mainRight:      return String(localized: "Main + Right")
+        case .mainLeftStack:  return String(localized: "Main + Stacked Right")
         }
     }
 
