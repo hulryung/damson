@@ -9,7 +9,7 @@ struct FontChoice: Hashable {
     var usesText: Bool
     var text: String
 
-    static func textName(_ family: String) -> String { family.isEmpty ? "System Font" : family }
+    static func textName(_ family: String) -> String { family.isEmpty ? localized("System Font") : family }
 }
 
 /// A sample of terminal output in one font combination, drawn by the terminal's own renderer.
@@ -140,7 +140,7 @@ struct FontComparison: View {
         let all: [Card]
         switch axis {
         case .text:
-            all = [Card(title: "Fixed-width only", choice: with(\.usesText, false))]
+            all = [Card(title: localized("Fixed-width only"), choice: with(\.usesText, false))]
                 + ([""] + textFonts).map {
                     Card(title: FontChoice.textName($0),
                          choice: FontChoice(fixed: choice.fixed, usesText: true, text: $0))
@@ -160,10 +160,10 @@ struct FontComparison: View {
 
     private var held: String {
         switch axis {
-        case .text: return "Each shown with \(choice.fixed) for borders and columns."
+        case .text: return String(localized: "Each shown with \(choice.fixed) for borders and columns.")
         case .fixed: return choice.usesText
-            ? "Each shown with \(FontChoice.textName(choice.text)) for prose."
-            : "Each shown on its own; proportional text is off."
+            ? String(localized: "Each shown with \(FontChoice.textName(choice.text)) for prose.")
+            : localized("Each shown on its own; proportional text is off.")
         }
     }
 

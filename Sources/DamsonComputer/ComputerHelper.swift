@@ -25,17 +25,17 @@ private final class ComputerHelperDelegate: NSObject, NSApplicationDelegate {
         }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         let menu = NSMenu()
-        menu.addItem(withTitle: "Desktop idle", action: nil, keyEquivalent: "")
+        menu.addItem(withTitle: String(localized: "Desktop idle"), action: nil, keyEquivalent: "")
         menu.addItem(.separator())
-        add("Stop Desktop Control", action: #selector(stop), to: menu)
-        add("Resume Desktop Control", action: #selector(resume), to: menu)
-        add("Set Up Permissions…", action: #selector(permissions), to: menu)
-        add("Accessibility Settings…", action: #selector(openAccessibility), to: menu)
-        add("Screen Recording Settings…", action: #selector(openScreenRecording), to: menu)
-        add("Show Helper in Finder", action: #selector(showHelper), to: menu)
-        add("Show Session Logs", action: #selector(logs), to: menu)
+        add(String(localized: "Stop Desktop Control"), action: #selector(stop), to: menu)
+        add(String(localized: "Resume Desktop Control"), action: #selector(resume), to: menu)
+        add(String(localized: "Set Up Permissions…"), action: #selector(permissions), to: menu)
+        add(String(localized: "Accessibility Settings…"), action: #selector(openAccessibility), to: menu)
+        add(String(localized: "Screen Recording Settings…"), action: #selector(openScreenRecording), to: menu)
+        add(String(localized: "Show Helper in Finder"), action: #selector(showHelper), to: menu)
+        add(String(localized: "Show Session Logs"), action: #selector(logs), to: menu)
         menu.addItem(.separator())
-        add("Quit Damson Computer", action: #selector(quit), to: menu)
+        add(String(localized: "Quit Damson Computer"), action: #selector(quit), to: menu)
         item?.menu = menu
         engine.onChange = { [weak self] in self?.refresh() }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .mouseMoved]) { [weak self] event in
@@ -68,7 +68,7 @@ private final class ComputerHelperDelegate: NSObject, NSApplicationDelegate {
 
     private func refresh() {
         let title: String
-        if engine.sessions.paused { title = "Desktop paused" } else if let session = engine.sessions.session { title = "Desktop: \(session.owner)" } else { title = "Desktop idle" }
+        if engine.sessions.paused { title = String(localized: "Desktop paused") } else if let session = engine.sessions.session { title = String(localized: "Desktop: \(session.owner)") } else { title = String(localized: "Desktop idle") }
         item?.button?.title = engine.sessions.session == nil ? "DC" : "DC ●"
         item?.button?.toolTip = title
         item?.menu?.item(at: 0)?.title = title

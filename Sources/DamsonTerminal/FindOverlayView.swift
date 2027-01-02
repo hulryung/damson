@@ -32,7 +32,7 @@ final class FindOverlayView: NSView, NSTextFieldDelegate {
         layer?.borderColor = NSColor(white: 0.3, alpha: 1.0).cgColor
 
         textField.stringValue = initialQuery
-        textField.placeholderString = "Find"
+        textField.placeholderString = String(localized: "Find")
         textField.isBezeled = false
         textField.drawsBackground = false
         textField.textColor = NSColor.white
@@ -58,7 +58,8 @@ final class FindOverlayView: NSView, NSTextFieldDelegate {
         } else if let cur = current {
             countLabel.stringValue = "\(cur)/\(matched)"
         } else {
-            countLabel.stringValue = "\(matched) match\(matched == 1 ? "" : "es")"
+            countLabel.stringValue = matched == 1
+                ? String(localized: "1 match") : String(localized: "\(matched) matches")
         }
     }
 

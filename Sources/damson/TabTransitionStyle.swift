@@ -24,9 +24,9 @@ enum TabTransitionStyle: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .slide: return "Slide (page swipe)"
-        case .crossfade: return "Crossfade (slight push)"
-        case .none: return "None (instant)"
+        case .slide: return String(localized: "Slide (page swipe)")
+        case .crossfade: return String(localized: "Crossfade (slight push)")
+        case .none: return String(localized: "None (instant)")
         }
     }
 

@@ -36,7 +36,7 @@ public struct QuickTerminalShortcut: Codable, Equatable, Sendable {
     /// characters on most layouts, hence ⌘ or ⌃ is required.
     public var problem: String? {
         guard modifiers & (Self.command | Self.control) != 0 else {
-            return "A global shortcut needs ⌘ or ⌃, so it can't swallow ordinary typing."
+            return String(localized: "A global shortcut needs ⌘ or ⌃, so it can't swallow ordinary typing.")
         }
         return nil
     }

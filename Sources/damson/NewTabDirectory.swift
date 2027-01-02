@@ -11,8 +11,8 @@ enum NewTabDirectory: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .home: return "Home (home directory)"
-        case .inheritCwd: return "Current (inherit current directory)"
+        case .home: return String(localized: "Home (home directory)")
+        case .inheritCwd: return String(localized: "Current (inherit current directory)")
         }
     }
 

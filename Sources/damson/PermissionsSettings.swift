@@ -25,26 +25,26 @@ enum AppPermission: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .notifications: return "Notifications"
-        case .fullDiskAccess: return "Full Disk Access"
-        case .screenRecording: return "Screen Recording"
-        case .accessibility: return "Accessibility"
-        case .automation: return "Automation"
+        case .notifications: return String(localized: "Notifications")
+        case .fullDiskAccess: return String(localized: "Full Disk Access")
+        case .screenRecording: return String(localized: "Screen Recording")
+        case .accessibility: return String(localized: "Accessibility")
+        case .automation: return String(localized: "Automation")
         }
     }
 
     var detail: String {
         switch self {
         case .notifications:
-            return "Tells you when a long command finishes or an agent needs you."
+            return String(localized: "Tells you when a long command finishes or an agent needs you.")
         case .fullDiskAccess:
-            return "Lets commands read protected folders such as Mail, Messages and other apps' data."
+            return String(localized: "Lets commands read protected folders such as Mail, Messages and other apps' data.")
         case .screenRecording:
-            return "Lets commands such as screencapture see the screen. Takes effect after Damson restarts."
+            return String(localized: "Lets commands such as screencapture see the screen. Takes effect after Damson restarts.")
         case .accessibility:
-            return "Lets commands control other apps: UI scripting, sending keystrokes and clicks."
+            return String(localized: "Lets commands control other apps: UI scripting, sending keystrokes and clicks.")
         case .automation:
-            return "Lets commands send Apple Events (osascript). macOS asks once per target app."
+            return String(localized: "Lets commands send Apple Events (osascript). macOS asks once per target app.")
         }
     }
 
@@ -156,9 +156,9 @@ struct PermissionsSettingsRows: View {
 
     private func buttonTitle(_ permission: AppPermission) -> String {
         switch statuses[permission] ?? .unknown {
-        case .granted: return "Open Settings…"
-        case .notGranted: return "Grant…"
-        case .unknown: return permission == .notifications ? "Grant…" : "Open Settings…"
+        case .granted: return localized("Open Settings…")
+        case .notGranted: return localized("Grant…")
+        case .unknown: return permission == .notifications ? localized("Grant…") : localized("Open Settings…")
         }
     }
 

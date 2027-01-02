@@ -48,11 +48,24 @@ public struct AgentActivity: Equatable {
     public func detail(cwd: String, formatTime: (Date) -> String) -> String {
         switch source {
         case let .explicitReport(state, at, message):
-            return "\(state.rawValue)\(message.map { ": \($0)" } ?? "") · explicit report\(at.map { " at \(formatTime($0))" } ?? "") · \(cwd)"
+            let report = at.map { String(localized: "explicit report at \(formatTime($0))") }
+                ?? String(localized: "explicit report")
+            return "\(Self.describe(state))\(message.map { ": \($0)" } ?? "") · \(report) · \(cwd)"
         case let .claudeObservation(badge):
-            return "\(badge.describedAs) · Claude observation · \(cwd)"
+            return "\(badge.describedAs) · \(String(localized: "Claude observation")) · \(cwd)"
         case let .unreported(program):
-            return "State unknown · no report from \(program) · \(cwd)"
+            return String(localized: "State unknown · no report from \(program)") + " · \(cwd)"
+        }
+    }
+
+    private static func describe(_ state: ReportedAgentState) -> String {
+        switch state {
+        case .running: return String(localized: "running")
+        case .waiting: return String(localized: "waiting")
+        case .idle: return String(localized: "idle")
+        case .completed: return String(localized: "completed")
+        case .failed: return String(localized: "failed")
+        case .unknown: return String(localized: "unknown")
         }
     }
 

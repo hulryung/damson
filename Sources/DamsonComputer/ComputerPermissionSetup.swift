@@ -11,29 +11,29 @@ final class ComputerPermissionSetup: NSWindowController {
     private init() {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 560),
                               styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "Set Up Damson Computer"
+        window.title = String(localized: "Set Up Damson Computer")
         super.init(window: window)
         let stack = NSStackView()
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 16
         stack.translatesAutoresizingMaskIntoConstraints = false
-        let help = NSTextField(wrappingLabelWithString: "Choose each permission below. Damson Computer will request access from macOS, then open the matching settings page. Turn on Damson Computer in the list.")
+        let help = NSTextField(wrappingLabelWithString: String(localized: "Choose each permission below. Damson Computer will request access from macOS, then open the matching settings page. Turn on Damson Computer in the list."))
         stack.addArrangedSubview(help)
         stack.addArrangedSubview(status)
-        for (title, action) in [("1. Add to Accessibility…", #selector(accessibility)),
-                                ("2. Add to Screen Recording…", #selector(screenRecording))] {
+        for (title, action) in [(String(localized: "1. Add to Accessibility…"), #selector(accessibility)),
+                                (String(localized: "2. Add to Screen Recording…"), #selector(screenRecording))] {
             stack.addArrangedSubview(NSButton(title: title, target: self, action: action))
         }
-        let fallback = NSTextField(wrappingLabelWithString: "Still missing? Click + in System Settings, press ⌘⇧G, paste the helper path below, then click Open. If macOS asks you to restart the helper, quit it from the DC menu and start it again.")
+        let fallback = NSTextField(wrappingLabelWithString: String(localized: "Still missing? Click + in System Settings, press ⌘⇧G, paste the helper path below, then click Open. If macOS asks you to restart the helper, quit it from the DC menu and start it again."))
         stack.addArrangedSubview(fallback)
         let path = NSTextField(wrappingLabelWithString: Bundle.main.bundlePath)
         path.isSelectable = true
         path.font = .monospacedSystemFont(ofSize: 11, weight: .regular)
         stack.addArrangedSubview(path)
         let files = NSStackView()
-        files.addArrangedSubview(NSButton(title: "Copy Helper Path", target: self, action: #selector(copyPath)))
-        files.addArrangedSubview(NSButton(title: "Show Helper in Finder", target: self, action: #selector(showHelper)))
+        files.addArrangedSubview(NSButton(title: String(localized: "Copy Helper Path"), target: self, action: #selector(copyPath)))
+        files.addArrangedSubview(NSButton(title: String(localized: "Show Helper in Finder"), target: self, action: #selector(showHelper)))
         stack.addArrangedSubview(files)
         window.contentView?.addSubview(stack)
         if let content = window.contentView {
@@ -67,9 +67,9 @@ final class ComputerPermissionSetup: NSWindowController {
 
     private func refresh() {
         let permissions = desktop.permissions()
-        let access = permissions["accessibility"] as? Bool == true ? "Allowed" : "Needs permission"
-        let screen = permissions["screenRecording"] as? Bool == true ? "Allowed" : "Needs permission"
-        status.stringValue = "Accessibility: \(access)\nScreen Recording: \(screen)"
+        let access = permissions["accessibility"] as? Bool == true ? String(localized: "Allowed") : String(localized: "Needs permission")
+        let screen = permissions["screenRecording"] as? Bool == true ? String(localized: "Allowed") : String(localized: "Needs permission")
+        status.stringValue = String(localized: "Accessibility: \(access)") + "\n" + String(localized: "Screen Recording: \(screen)")
     }
 
     @objc private func accessibility() { request(.accessibility) }

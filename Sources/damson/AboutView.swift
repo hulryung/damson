@@ -6,7 +6,7 @@ import SwiftUI
 func makeAboutWindow() -> NSWindow {
     let host = NSHostingController(rootView: DamsonAboutView())
     let win = NSWindow(contentViewController: host)
-    win.title = "About Damson"
+    win.title = String(localized: "About Damson")
     win.styleMask = [.titled, .closable, .fullSizeContentView]
     win.titlebarAppearsTransparent = true
     win.isMovableByWindowBackground = true

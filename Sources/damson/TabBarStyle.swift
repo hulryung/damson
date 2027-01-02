@@ -19,9 +19,9 @@ enum TabBarStyle: String, CaseIterable {
 
     var displayName: String {
         switch self {
-        case .compact: return "Compact"
-        case .standard: return "Standard (always shown)"
-        case .auto: return "Auto (when 2+ tabs)"
+        case .compact: return String(localized: "Compact")
+        case .standard: return String(localized: "Standard (always shown)")
+        case .auto: return String(localized: "Auto (when 2+ tabs)")
         }
     }
 

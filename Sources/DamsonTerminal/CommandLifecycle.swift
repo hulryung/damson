@@ -61,7 +61,9 @@ public enum CommandNotificationPolicy {
     }
 
     public static func title(for completion: CommandCompletion) -> String {
-        let status = completion.exitCode.map { $0 == 0 ? "Succeeded" : "Failed (exit \($0))" } ?? "Finished (status unknown)"
+        let status = completion.exitCode.map { 
+            $0 == 0 ? String(localized: "Succeeded") : String(localized: "Failed (exit \($0))")
+        } ?? String(localized: "Finished (status unknown)")
         return "\(status) · \(formatDuration(completion.duration))"
     }
 

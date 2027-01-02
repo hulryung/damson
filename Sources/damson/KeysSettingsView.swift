@@ -11,7 +11,7 @@ struct KeysSettingsTab: View {
     var body: some View {
         Form {
             ForEach(AppAction.categories, id: \.self) { category in
-                Section(category) {
+                Section(localized(category)) {
                     ForEach(AppAction.all.filter { $0.category == category }, id: \.id) { action in
                         row(action)
                     }
@@ -42,7 +42,7 @@ struct KeysSettingsTab: View {
             if !conflicts.isEmpty {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundColor(.orange)
-                    .help("Also bound to: " + conflicts.map { AppAction.find($0).title }.joined(separator: ", "))
+                    .help("Also bound to: \(conflicts.map { AppAction.find($0).title }.joined(separator: ", "))")
             }
             Spacer()
 

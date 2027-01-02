@@ -117,11 +117,9 @@ public enum WorkspacePresetFile {
         public var errorDescription: String? {
             switch self {
             case .newerVersion(let v):
-                return "The saved workspaces were written by a newer version of Damson (format \(v)). "
-                    + "Update Damson to use them; the file has been left unchanged."
+                return String(localized: "The saved workspaces were written by a newer version of Damson (format \(v)). Update Damson to use them; the file has been left unchanged.")
             case .unreadable:
-                return "The saved workspaces file could not be read. It has been left unchanged; "
-                    + "move or repair ~/Library/Application Support/Damson/workspaces.json to start over."
+                return String(localized: "The saved workspaces file could not be read. It has been left unchanged; move or repair ~/Library/Application Support/Damson/workspaces.json to start over.")
             }
         }
     }

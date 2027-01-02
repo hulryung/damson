@@ -25,8 +25,8 @@ final class QuickTerminalHotkey {
             // macOS reports this only for chords it or this app already holds; another app's
             // ordinary registration of the same chord is NOT refused, which is why the
             // shortcut is configurable.
-            case .inUse: return "This shortcut is already registered. Choose a different one in Settings → Window → Quick Terminal."
-            case .failed(let status): return "macOS refused to register the shortcut (error \(status)). Choose a different one in Settings → Window → Quick Terminal."
+            case .inUse: return localized("This shortcut is already registered. Choose a different one in Settings → Window → Quick Terminal.")
+            case .failed(let status): return String(localized: "macOS refused to register the shortcut (error \(String(status))). Choose a different one in Settings → Window → Quick Terminal.")
             }
         }
     }

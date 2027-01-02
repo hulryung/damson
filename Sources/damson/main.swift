@@ -1201,7 +1201,7 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         let view = DamsonSettingsView()
         let host = NSHostingController(rootView: view)
         let win = NSWindow(contentViewController: host)
-        win.title = "Damson Settings"
+        win.title = String(localized: "Damson Settings")
         // The sidebar's page title is the window title; a full-size content view lets the
         // sidebar run up under the titlebar like System Settings.
         win.styleMask = [.titled, .closable, .resizable, .fullSizeContentView]
@@ -1332,19 +1332,18 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         // (plain), sessions will be lost and that is avoidable (caution badge), plain confirm.
         alert.alertStyle = keepOffered ? .informational : keepReminder ? .critical : .warning
         if keepReminder {
-            alert.messageText = busy > 0
-                ? (busy == 1 ? "Quitting will terminate a running process."
-                             : "Quitting will terminate \(busy) running processes.")
-                : "Quitting will close all \(total) tabs/panes."
-            alert.informativeText = "\"Keep sessions running across restarts\" is off, so "
-                + "nothing survives this quit. Turn it on in Settings and Damson can leave "
-                + (busy > 0 ? "running programs" : "your shells")
-                + " in the background and pick them up at the next launch."
-            alert.addButton(withTitle: "Quit")                 // first (default / Return)
-            alert.addButton(withTitle: "Cancel")               // second (Esc)
-            alert.addButton(withTitle: "Turn On in Settings…") // third — cancels the quit
+            alert.messageText = busy == 0
+                ? String(localized: "Quitting will close all \(total) tabs/panes.")
+                : busy == 1 ? String(localized: "Quitting will terminate a running process.")
+                            : String(localized: "Quitting will terminate \(busy) running processes.")
+            alert.informativeText = busy > 0
+                ? localized("\"Keep sessions running across restarts\" is off, so nothing survives this quit. Turn it on in Settings and Damson can leave running programs in the background and pick them up at the next launch.")
+                : localized("\"Keep sessions running across restarts\" is off, so nothing survives this quit. Turn it on in Settings and Damson can leave your shells in the background and pick them up at the next launch.")
+            alert.addButton(withTitle: String(localized: "Quit"))                 // first (default / Return)
+            alert.addButton(withTitle: String(localized: "Cancel"))               // second (Esc)
+            alert.addButton(withTitle: String(localized: "Turn On in Settings…")) // third — cancels the quit
             alert.showsSuppressionButton = true
-            alert.suppressionButton?.title = "Don't remind me again"
+            alert.suppressionButton?.title = String(localized: "Don't remind me again")
             NSApp.activate(ignoringOtherApps: true)
             let reply = alert.runModal()
             if alert.suppressionButton?.state == .on {
@@ -1361,30 +1360,30 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 return .terminateCancel
             }
         }
-        if busy > 0 {
-            alert.messageText = keepOffered
-                ? (busy == 1 ? "Keep the running process?" : "Keep the \(busy) running processes?")
-                : (busy == 1 ? "A process is still running." : "\(busy) processes are still running.")
-            alert.informativeText = keepOffered
-                ? "\"Keep Sessions & Quit\" leaves "
-                    + (busy == 1 ? "it" : "them")
-                    + " running in the background; the next launch picks them up right where they are. "
-                    + "\"Quit\" terminates " + (busy == 1 ? "it." : "them.")
-                : "Quitting Damson will terminate "
-                    + (busy == 1 ? "it." : "them.") + " Quit anyway?"
-        } else {
-            alert.messageText = keepOffered
-                ? "Keep the \(total) open tabs/panes?"
-                : "Damson has \(total) open tabs/panes."
-            alert.informativeText = keepOffered
-                ? "\"Keep Sessions & Quit\" keeps their shells running in the background; "
-                    + "the next launch picks them up right where they are. \"Quit\" closes them all."
-                : "Quitting will close them all. Quit anyway?"
+        switch (keepOffered, busy) {
+        case (true, 0):
+            alert.messageText = String(localized: "Keep the \(total) open tabs/panes?")
+            alert.informativeText = localized("\"Keep Sessions & Quit\" keeps their shells running in the background; the next launch picks them up right where they are. \"Quit\" closes them all.")
+        case (true, 1):
+            alert.messageText = localized("Keep the running process?")
+            alert.informativeText = localized("\"Keep Sessions & Quit\" leaves it running in the background; the next launch picks it up right where it is. \"Quit\" terminates it.")
+        case (true, _):
+            alert.messageText = String(localized: "Keep the \(busy) running processes?")
+            alert.informativeText = localized("\"Keep Sessions & Quit\" leaves them running in the background; the next launch picks them up right where they are. \"Quit\" terminates them.")
+        case (false, 0):
+            alert.messageText = String(localized: "Damson has \(total) open tabs/panes.")
+            alert.informativeText = localized("Quitting will close them all. Quit anyway?")
+        case (false, 1):
+            alert.messageText = localized("A process is still running.")
+            alert.informativeText = localized("Quitting Damson will terminate it. Quit anyway?")
+        case (false, _):
+            alert.messageText = String(localized: "\(busy) processes are still running.")
+            alert.informativeText = localized("Quitting Damson will terminate them. Quit anyway?")
         }
         if keepOffered {
-            alert.addButton(withTitle: "Keep Sessions & Quit")  // first (default / Return)
-            alert.addButton(withTitle: "Quit")                  // second
-            alert.addButton(withTitle: "Cancel")                // third (Esc via key equivalent)
+            alert.addButton(withTitle: String(localized: "Keep Sessions & Quit"))  // first (default / Return)
+            alert.addButton(withTitle: String(localized: "Quit"))                  // second
+            alert.addButton(withTitle: String(localized: "Cancel"))                // third (Esc via key equivalent)
             alert.buttons.last?.keyEquivalent = "\u{1b}"
             NSApp.activate(ignoringOtherApps: true)
             switch alert.runModal() {
@@ -1397,8 +1396,8 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
                 return .terminateCancel
             }
         }
-        alert.addButton(withTitle: "Quit")     // .alertFirstButtonReturn (default / Return)
-        alert.addButton(withTitle: "Cancel")   // .alertSecondButtonReturn (Esc)
+        alert.addButton(withTitle: String(localized: "Quit"))     // .alertFirstButtonReturn (default / Return)
+        alert.addButton(withTitle: String(localized: "Cancel"))   // .alertSecondButtonReturn (Esc)
         // Bring the active window forward — so the dialog is visible even if ⌘Q arrives in the background.
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn ? .terminateNow : .terminateCancel
@@ -1426,7 +1425,7 @@ final class DamsonAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, 
         }
         if item.action == #selector(toggleQuickTerminalEnabled(_:)) {
             item.state = UserDefaults.standard.bool(forKey: QuickTerminalShortcut.enabledKey) ? .on : .off
-            item.title = "Enable Quick Terminal Shortcut (\(QuickTerminalShortcut.load(from: .standard).display))"
+            item.title = String(localized: "Enable Quick Terminal Shortcut (\(QuickTerminalShortcut.load(from: .standard).display))")
         }
         if item.action == #selector(saveWorkspace(_:)) || item.action == #selector(showProjectSummary(_:)) {
             return activeControlSession() != nil
@@ -1626,7 +1625,7 @@ private final class ObserverTokenBox {
 /// A rebindable menu item: title + selector come from us, the shortcut from the keybinding store.
 private func menuItem(_ title: String, _ selector: Selector?, _ id: AppAction.ID,
                       target: AnyObject? = nil, tag: Int = 0) -> NSMenuItem {
-    let it = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+    let it = NSMenuItem(title: localized(title), action: selector, keyEquivalent: "")
     KeyBindingStore.shared.apply(id, to: it)
     if let target = target { it.target = target }
     if tag != 0 { it.tag = tag }
@@ -1637,7 +1636,7 @@ private func menuItem(_ title: String, _ selector: Selector?, _ id: AppAction.ID
 private func addSubmenu(_ title: String, to mainMenu: NSMenu) -> NSMenu {
     let item = NSMenuItem()
     mainMenu.addItem(item)
-    let submenu = NSMenu(title: title)
+    let submenu = NSMenu(title: localized(title))
     item.submenu = submenu
     return submenu
 }
@@ -1647,14 +1646,14 @@ private func buildAppMenu(into mainMenu: NSMenu) {
     // About — custom branded window (DamsonAboutView). No target → routes up the responder
     // chain to the app delegate's showAbout(_:).
     appMenu.addItem(NSMenuItem(
-        title: "About Damson",
+        title: localized("About Damson"),
         action: #selector(DamsonAppDelegate.showAbout(_:)),
         keyEquivalent: ""
     ))
     // Disabled version line under About (standard macOS app-menu pattern).
     let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-    let versionItem = NSMenuItem(title: "Version \(short) (\(build))", action: nil, keyEquivalent: "")
+    let versionItem = NSMenuItem(title: String(localized: "Version \(short) (\(build))"), action: nil, keyEquivalent: "")
     versionItem.isEnabled = false
     appMenu.addItem(versionItem)
     appMenu.addItem(NSMenuItem.separator())
@@ -1662,7 +1661,7 @@ private func buildAppMenu(into mainMenu: NSMenu) {
     appMenu.addItem(NSMenuItem.separator())
     // Sparkle auto-update — the target is the SPUStandardUpdaterController itself.
     let updateItem = NSMenuItem(
-        title: "Check for Updates…",
+        title: localized("Check for Updates…"),
         action: NSSelectorFromString("checkForUpdates:"),
         keyEquivalent: ""
     )
@@ -1672,7 +1671,7 @@ private func buildAppMenu(into mainMenu: NSMenu) {
     // With "Keep sessions running across restarts" on, this restarts the app while every
     // pane's program keeps running — same survival mechanism as an update relaunch.
     let restartItem = NSMenuItem(
-        title: "Restart Damson",
+        title: localized("Restart Damson"),
         action: #selector(DamsonAppDelegate.restartDamson(_:)),
         keyEquivalent: ""
     )
@@ -1689,9 +1688,9 @@ private func buildFileMenu(into mainMenu: NSMenu) {
     // risks colliding with one the user already relies on. They stay menu-only until the
     // rebindable catalogue grows entries for them.
     fileMenu.addItem(NSMenuItem.separator())
-    let agentTab = NSMenuItem(title: "New Claude Code Tab",
+    let agentTab = NSMenuItem(title: localized("New Claude Code Tab"),
                               action: #selector(DamsonAppDelegate.newAgentTab(_:)), keyEquivalent: "")
-    let agentPane = NSMenuItem(title: "New Claude Code Pane",
+    let agentPane = NSMenuItem(title: localized("New Claude Code Pane"),
                                action: #selector(DamsonAppDelegate.newAgentPane(_:)), keyEquivalent: "")
     // Greyed out when `claude` isn't installed, rather than opening a pane that immediately
     // prints "command not found".
@@ -1769,7 +1768,7 @@ private func buildWindowMenu(into mainMenu: NSMenu, delegate: DamsonAppDelegate)
     var tabNumberItems: [NSMenuItem] = []
     for n in 1...9 {
         let item = NSMenuItem(
-            title: "Tab \(n)",
+            title: String(localized: "Tab \(n)"),
             action: NSSelectorFromString("selectTabByNumber:"),
             keyEquivalent: "\(n)"
         )
@@ -1799,8 +1798,8 @@ private func buildWindowMenu(into mainMenu: NSMenu, delegate: DamsonAppDelegate)
                                 #selector(CompactWindowController.splitPaneVertically(_:)), .splitVertically))
 
     // One-shot preset layouts — split the active tab into a template arrangement at once.
-    let layoutsItem = NSMenuItem(title: "Pane Layouts", action: nil, keyEquivalent: "")
-    let layoutsMenu = NSMenu(title: "Pane Layouts")
+    let layoutsItem = NSMenuItem(title: localized("Pane Layouts"), action: nil, keyEquivalent: "")
+    let layoutsMenu = NSMenu(title: layoutsItem.title)
     layoutsItem.submenu = layoutsMenu
     for template in PaneLayoutTemplate.allCases {
         let item = menuItem(template.title,
@@ -1846,9 +1845,9 @@ private func buildToolsMenu(into mainMenu: NSMenu) {
         ("Show/Hide Quick Terminal", #selector(DamsonAppDelegate.showQuickTerminal(_:))),
         ("Enable Quick Terminal Shortcut", #selector(DamsonAppDelegate.toggleQuickTerminalEnabled(_:)))
     ]
-    for (title, action) in features { toolsMenu.addItem(NSMenuItem(title: title, action: action, keyEquivalent: "")) }
+    for (title, action) in features { toolsMenu.addItem(NSMenuItem(title: localized(title), action: action, keyEquivalent: "")) }
     toolsMenu.addItem(.separator())
-    let computer = NSMenuItem(title: "Computer Control…", action: #selector(ComputerControlPanel.showPanel), keyEquivalent: "")
+    let computer = NSMenuItem(title: localized("Computer Control…"), action: #selector(ComputerControlPanel.showPanel), keyEquivalent: "")
     computer.target = MainActor.assumeIsolated { ComputerControlPanel.shared }
     toolsMenu.addItem(computer)
 }
@@ -1928,7 +1927,7 @@ extension DamsonAppDelegate {
             defaults.set(false, forKey: QuickTerminalShortcut.enabledKey)
         }
         DispatchQueue.main.async { [weak self] in
-            self?.showWorkbenchError("The quick-terminal shortcut \(wanted.display) could not be registered. \(failure.message)")
+            self?.showWorkbenchError(String(localized: "The quick-terminal shortcut \(wanted.display) could not be registered. \(failure.message)"))
         }
     }
 
@@ -1946,7 +1945,7 @@ extension DamsonAppDelegate {
 
     private func paneEntries(agentsOnly: Bool = false) -> [CommandPalette.Entry] {
         let rows = allSessions().compactMap { session -> (rank: Int, entry: CommandPalette.Entry)? in
-            let cwd = session.currentWorkingDirectory ?? session.currentDirectory ?? "Unknown folder"
+            let cwd = session.currentWorkingDirectory ?? session.currentDirectory ?? localized("Unknown folder")
             let title = compactControllers.compactMap { $0.workbenchTitle(for: session) }.first
                 ?? (session.title.isEmpty ? (cwd as NSString).lastPathComponent : session.title)
             let report = session.agentReport
@@ -1959,7 +1958,7 @@ extension DamsonAppDelegate {
             let detail = listed?.detail(cwd: cwd) {
                 DateFormatter.localizedString(from: $0, dateStyle: .none, timeStyle: .medium)
             } ?? cwd
-            let entry = CommandPalette.Entry(title: "\(agentsOnly ? program : "Pane"): \(title)", detail: detail, id: PaneRegistry.shared.id(for: session).uuidString) { [weak self, weak session] in
+            let entry = CommandPalette.Entry(title: "\(agentsOnly ? program : localized("Pane")): \(title)", detail: detail, id: PaneRegistry.shared.id(for: session).uuidString) { [weak self, weak session] in
                 guard let session else { NSSound.beep(); return }
                 self?.revealWorkbenchSession(session)
             }
@@ -1971,12 +1970,12 @@ extension DamsonAppDelegate {
     @objc func showCommandPalette(_ sender: Any?) {
         palette.returnFocusToOrigin()
         let commands = NSApp.mainMenu.map { CommandPalette.menuEntries($0, origin: NSApp.keyWindow) } ?? []
-        palette.present(title: "Command Palette", entries: paneEntries() + commands)
+        palette.present(title: localized("Command Palette"), entries: paneEntries() + commands)
     }
 
     @objc func showAgentActivity(_ sender: Any?) {
         let entries = paneEntries(agentsOnly: true)
-        palette.present(title: "Agent Activity — explicit reports, not inferred completion", entries: entries) { [weak self] in
+        palette.present(title: localized("Agent Activity — explicit reports, not inferred completion"), entries: entries) { [weak self] in
             self?.paneEntries(agentsOnly: true) ?? []
         }
     }
@@ -2008,7 +2007,7 @@ extension DamsonAppDelegate {
 
     fileprivate func adoptQuickTerminal(_ controller: CompactWindowController) {
         quickController = controller
-        controller.window?.title = "Quick Terminal"
+        controller.window?.title = String(localized: "Quick Terminal")
     }
 
     /// Show, or hide if it is the window in front. Hiding only orders this one window out —
@@ -2053,25 +2052,25 @@ extension DamsonAppDelegate {
     @objc func saveWorkspace(_ sender: Any?) {
         guard let layout = activeWorkspaceWindow() else { NSSound.beep(); return }
         let alert = NSAlert()
-        alert.messageText = "Save Workspace"
-        alert.informativeText = "Save folders, tab names, and pane layout. Reopening starts fresh shells."
+        alert.messageText = String(localized: "Save Workspace")
+        alert.informativeText = String(localized: "Save folders, tab names, and pane layout. Reopening starts fresh shells.")
         let name = NSTextField(frame: NSRect(x: 0, y: 0, width: 300, height: 24))
-        name.placeholderString = "Workspace name"
+        name.placeholderString = String(localized: "Workspace name")
         alert.accessoryView = name
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.initialFirstResponder = name
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let title = name.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { showWorkbenchError("Enter a workspace name."); return }
+        guard !title.isEmpty else { showWorkbenchError(localized("Enter a workspace name.")); return }
         do {
             var presets = try WorkspacePresets.load()
             if let existing = presets.index(named: title) {
                 let confirm = NSAlert()
-                confirm.messageText = "Replace workspace “\(presets[existing].name)”?"
-                confirm.informativeText = "Its saved layout is replaced with this window's. Running sessions are not affected."
-                confirm.addButton(withTitle: "Replace")
-                confirm.addButton(withTitle: "Cancel")
+                confirm.messageText = String(localized: "Replace workspace “\(presets[existing].name)”?")
+                confirm.informativeText = String(localized: "Its saved layout is replaced with this window's. Running sessions are not affected.")
+                confirm.addButton(withTitle: String(localized: "Replace"))
+                confirm.addButton(withTitle: String(localized: "Cancel"))
                 guard confirm.runModal() == .alertFirstButtonReturn else { return }
             }
             presets.upsert(name: title, window: layout)
@@ -2085,32 +2084,32 @@ extension DamsonAppDelegate {
     private func presentWorkspaces(deleting: Bool) {
         do {
             let presets = try WorkspacePresets.load()
-            guard !presets.isEmpty else { showWorkbenchError("No saved workspaces yet. Use Tools → Save Workspace."); return }
+            guard !presets.isEmpty else { showWorkbenchError(localized("No saved workspaces yet. Use Tools → Save Workspace.")); return }
             let entries = presets.map { preset in
-                CommandPalette.Entry(title: preset.name, detail: deleting ? "Delete saved layout; running sessions are preserved" : "Open \(preset.window.tabs.count) tabs in a new window") { [weak self] in
+                CommandPalette.Entry(title: preset.name, detail: deleting ? localized("Delete saved layout; running sessions are preserved") : String(localized: "Open \(preset.window.tabs.count) tabs in a new window")) { [weak self] in
                     guard let self else { return }
                     if deleting {
                         let alert = NSAlert()
-                        alert.messageText = "Delete workspace “\(preset.name)”?"
-                        alert.addButton(withTitle: "Delete")
-                        alert.addButton(withTitle: "Cancel")
+                        alert.messageText = String(localized: "Delete workspace “\(preset.name)”?")
+                        alert.addButton(withTitle: String(localized: "Delete"))
+                        alert.addButton(withTitle: String(localized: "Cancel"))
                         guard alert.runModal() == .alertFirstButtonReturn else { return }
                         do { try WorkspacePresets.save(WorkspacePresets.load().filter { $0.id != preset.id }) }
                         catch { self.showWorkbenchError(error.localizedDescription) }
                     } else {
                         let layout = preset.window.freshWorkspace
-                        guard !layout.tabs.isEmpty else { self.showWorkbenchError("This workspace has no tabs."); return }
+                        guard !layout.tabs.isEmpty else { self.showWorkbenchError(localized("This workspace has no tabs.")); return }
                         // Restore falls back to the nearest folder that still exists; say so.
                         let missing = Array(Set(layout.tabs.flatMap(\.directories).filter { PTYHost.cwdProblem($0) != nil })).sorted()
                         self.spawnCompactWindow(restoring: layout)
                         if !missing.isEmpty {
-                            self.showWorkbenchError("These folders no longer exist, so their panes opened in the nearest parent folder that does (or your home folder):\n"
-                                                    + missing.joined(separator: "\n"))
+                            self.showWorkbenchError(localized("These folders no longer exist, so their panes opened in the nearest parent folder that does (or your home folder):")
+                                                    + "\n" + missing.joined(separator: "\n"))
                         }
                     }
                 }
             }
-            palette.present(title: deleting ? "Delete Workspace" : "Open Workspace", entries: entries)
+            palette.present(title: deleting ? localized("Delete Workspace") : localized("Open Workspace"), entries: entries)
         } catch { showWorkbenchError(error.localizedDescription) }
     }
 

@@ -113,7 +113,7 @@ struct DamsonSettingsView: View {
         } detail: {
             ScrollViewReader { proxy in
                 page(model.page)
-                    .navigationTitle(model.page.title)
+                    .navigationTitle(localized(model.page.title))
                     .onChange(of: model.highlightKey) { key in
                         guard let key else { return }
                         withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(key, anchor: .center) }
@@ -191,7 +191,7 @@ struct DamsonSettingsView: View {
     }
 
     private func caption(_ text: String) -> some View {
-        Text(text).font(.caption).foregroundColor(.secondary)
+        Text(localized(text)).font(.caption).foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)   // wrap; the Font section truncated these
     }
 
@@ -298,7 +298,7 @@ struct DamsonSettingsView: View {
                 costNote(SettingCost.ligatures(on: ligatures, proportionalText: proportionalText))
                 Toggle("Ambiguous-width symbols as double width", isOn: $ambiguousWide)
                     .setting("damson.ambiguousWide")
-                caption("Give circled numbers/letters (\u{2460}\u{2461}\u{24B6}), \u{203B}, \u{2605} and similar CJK-font full-width symbols two cells so they show at their designed size, even in runs. Apps that assume one cell (most TUIs) may misalign columns; existing lines re-render on new output.")
+                caption("Give circled numbers/letters (①②Ⓐ), ※, ★ and similar CJK-font full-width symbols two cells so they show at their designed size, even in runs. Apps that assume one cell (most TUIs) may misalign columns; existing lines re-render on new output.")
             }
             SettingsSection(.appearance, "Theme") {
                 // Browsing the list with ↑↓ instantly updates the large preview on the right and the live terminal.
@@ -335,7 +335,7 @@ struct DamsonSettingsView: View {
                 .setting("damson.tabBarStyle")
                 Picker("Tab Bar Position", selection: $tabBarPositionRaw) {
                     ForEach(TabBarPosition.allCases, id: \.rawValue) { position in
-                        Text(position == .top ? "Top (next to the traffic lights)" : position.rawValue.capitalized)
+                        Text(position.displayName)
                             .tag(position.rawValue)
                     }
                 }
@@ -592,12 +592,11 @@ struct DamsonSettingsView: View {
                     Text(toolSummary).foregroundColor(.secondary)
                     Button(toolButtonTitle) { installTools() }
                 }
-                caption("Links damson-cli, damson-crew and damson-computer into "
-                        + (binChoice.map { shortPath($0.url.path) } ?? "a folder on your PATH")
-                        + ". They are symlinks, so they follow this app when it updates.")
+                caption(String(localized: "Links damson-cli, damson-crew and damson-computer into \(binChoice.map { shortPath($0.url.path) } ?? localized("a folder on your PATH")). They are symlinks, so they follow this app when it updates."))
                 if let choice = binChoice, !choice.onPath {
-                    Label("\(shortPath(choice.url.path)) is not on your PATH — add it to your "
-                          + "shell profile: export PATH=\"\(shortPath(choice.url.path)):$PATH\"",
+                    let folder = shortPath(choice.url.path)
+                    let line = "export PATH=\"\(folder):$PATH\""
+                    Label(String(localized: "\(folder) is not on your PATH — add it to your shell profile: \(line)"),
                           systemImage: "exclamationmark.triangle")
                         .font(.caption)
                         .foregroundColor(.orange)
@@ -652,8 +651,8 @@ struct DamsonSettingsView: View {
                         + "the most common way a run stalls — the tabs look alive while every one "
                         + "of them waits for a keypress.")
                 if skipPermissions {
-                    Label("Agents will edit files and run commands without asking. "
-                          + "Only claude is affected; other agents spell this differently.",
+                    Label(localized("Agents will edit files and run commands without asking. "
+                          + "Only claude is affected; other agents spell this differently."),
                           systemImage: "exclamationmark.triangle")
                         .font(.caption)
                         .foregroundColor(.orange)
@@ -688,7 +687,7 @@ struct DamsonSettingsView: View {
                     HStack {
                         Text("When an agent has gone quiet for")
                         Spacer()
-                        Text(stallMinutes == 0 ? "off" : "\(stallMinutes) min")
+                        Text(stallMinutes == 0 ? localized("off") : String(localized: "\(stallMinutes) min"))
                             .foregroundColor(.secondary)
                             .monospacedDigit()
                     }
@@ -713,8 +712,8 @@ struct DamsonSettingsView: View {
                         + "times. This answers that once, for worktrees damson-crew created "
                         + "itself from a repository you named.")
                 if trustNewWorktrees {
-                    Label("Writes ~/.claude.json, keeping a .damson-backup copy. Only Claude "
-                          + "Code — codex and cursor-agent have their own prompts.",
+                    Label(localized("Writes ~/.claude.json, keeping a .damson-backup copy. Only Claude "
+                          + "Code — codex and cursor-agent have their own prompts."),
                           systemImage: "exclamationmark.triangle")
                         .font(.caption)
                         .foregroundColor(.orange)
@@ -734,21 +733,21 @@ struct DamsonSettingsView: View {
 
     private var toolSummary: String {
         switch ToolInstall.overall(toolStatus) {
-        case .installed: return "installed"
-        case .notInstalled: return "not installed"
-        case .outdated: return "points at another copy"
-        case .partial(let n): return "\(n) to update"
-        case .blocked: return "name already taken"
-        case .unavailable: return "missing from this app"
+        case .installed: return localized("installed")
+        case .notInstalled: return localized("not installed")
+        case .outdated: return localized("points at another copy")
+        case .partial(let n): return String(localized: "\(n) to update")
+        case .blocked: return localized("name already taken")
+        case .unavailable: return localized("missing from this app")
         }
     }
 
     private var toolButtonTitle: String {
         switch ToolInstall.overall(toolStatus) {
-        case .installed: return "Reinstall"
-        case .notInstalled: return "Install"
-        case .outdated, .partial: return "Update"
-        case .blocked, .unavailable: return "Install"
+        case .installed: return localized("Reinstall")
+        case .notInstalled: return localized("Install")
+        case .outdated, .partial: return localized("Update")
+        case .blocked, .unavailable: return localized("Install")
         }
     }
 
@@ -772,13 +771,27 @@ struct DamsonSettingsView: View {
         do {
             let written = try ToolInstall.install(source: toolSource, binDir: choice.url)
             toolMessage = written.isEmpty
-                ? "Already up to date in \(shortPath(choice.url.path))."
-                : "Linked \(written.joined(separator: ", ")) into \(shortPath(choice.url.path))."
+                ? String(localized: "Already up to date in \(shortPath(choice.url.path)).")
+                : String(localized: "Linked \(written.joined(separator: ", ")) into \(shortPath(choice.url.path)).")
         } catch {
-            toolMessage = error.localizedDescription
+            toolMessage = toolFailureText(error)
         }
         skillMessage = nil
         refreshToolStatus()
+    }
+
+    /// DamsonCrew words its errors in English because damson-crew prints them too.
+    private func toolFailureText(_ error: Error) -> String {
+        switch error {
+        case let ToolInstall.Failure.blocked(tool, path):
+            return String(localized: "\(path) already exists and is not a link damson made. Remove it yourself if you want damson's \(tool) there.")
+        case let ToolInstall.Failure.unavailable(tool):
+            return String(localized: "This copy of Damson does not contain \(tool).")
+        case let AgentHookInstall.Failure.unreadable(path):
+            return String(localized: "\(path) is not a JSON object damson can merge into. Fix or move it, then try again.")
+        default:
+            return error.localizedDescription
+        }
     }
 
     private enum StatusHookTarget { case codex, antigravity }
@@ -806,16 +819,14 @@ struct DamsonSettingsView: View {
             }
             let name = target == .codex ? "Codex" : "Antigravity"
             if !changed {
-                skillMessage = "\(name) status hooks already up to date."
+                skillMessage = String(localized: "\(name) status hooks already up to date.")
             } else if target == .codex {
-                skillMessage = "Added status hooks to \(shortPath(file.path)) — run /hooks in "
-                    + "Codex to approve them, then start a new session."
+                skillMessage = String(localized: "Added status hooks to \(shortPath(file.path)) — run /hooks in Codex to approve them, then start a new session.")
             } else {
-                skillMessage = "Added status hooks to \(shortPath(file.path)) — start a new "
-                    + "Antigravity session to pick them up."
+                skillMessage = String(localized: "Added status hooks to \(shortPath(file.path)) — start a new Antigravity session to pick them up.")
             }
         } catch {
-            skillMessage = "Could not install the status hooks: \(error.localizedDescription)"
+            skillMessage = String(localized: "Could not install the status hooks: \(toolFailureText(error))")
         }
         toolMessage = nil
     }
@@ -827,10 +838,10 @@ struct DamsonSettingsView: View {
         do {
             let written = try ToolInstall.installPrompt(from: source, to: destination)
             skillMessage = written
-                ? "Wrote \(shortPath(destination.path)) — type /damson-orchestration in Codex."
-                : "Codex prompt already up to date."
+                ? String(localized: "Wrote \(shortPath(destination.path)) — type /damson-orchestration in Codex.")
+                : localized("Codex prompt already up to date.")
         } catch {
-            skillMessage = "Could not write the Codex prompt: \(error.localizedDescription)"
+            skillMessage = String(localized: "Could not write the Codex prompt: \(error.localizedDescription)")
         }
         toolMessage = nil
     }
@@ -840,7 +851,7 @@ struct DamsonSettingsView: View {
     private func installClaudeSkill() {
         installingSkill = true
         toolMessage = nil
-        skillMessage = "Installing…"
+        skillMessage = localized("Installing…")
         let path = LoginEnvironment.mergedPATH(login: LoginEnvironment.loginPATH,
                                                inherited: ProcessInfo.processInfo.environment["PATH"])
         DispatchQueue.global(qos: .userInitiated).async {
@@ -849,7 +860,7 @@ struct DamsonSettingsView: View {
             guard let claude = PTYHost.resolveProgram("claude", env: env) else {
                 DispatchQueue.main.async {
                     installingSkill = false
-                    skillMessage = "Claude Code's `claude` command is not on your PATH."
+                    skillMessage = localized("Claude Code's `claude` command is not on your PATH.")
                 }
                 return
             }
@@ -886,8 +897,8 @@ struct DamsonSettingsView: View {
             DispatchQueue.main.async {
                 installingSkill = false
                 skillMessage = ok
-                    ? "\(summary) — restart Claude Code to pick it up."
-                    : "claude plugin failed: \(summary.isEmpty ? market.out : summary)"
+                    ? String(localized: "\(summary) — restart Claude Code to pick it up.")
+                    : String(localized: "claude plugin failed: \(summary.isEmpty ? market.out : summary)")
             }
         }
     }
@@ -896,7 +907,7 @@ struct DamsonSettingsView: View {
     private var currentVersionText: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-        return "Version \(short) (\(build))"
+        return String(localized: "Version \(short) (\(build))")
     }
 
     // MARK: - Panes (behavior, active-pane indicator, inactive-window dim, dividers)
@@ -1002,7 +1013,7 @@ struct DamsonSettingsView: View {
     private func sliderRow(_ title: String, value: Binding<Double>, range: ClosedRange<Double>,
                            step: Double?, label: String, labelWidth: CGFloat = 44) -> some View {
         HStack {
-            Text(title)
+            Text(localized(title))
             if let step {
                 Slider(value: value, in: range, step: step)
             } else {
@@ -1018,7 +1029,7 @@ struct DamsonSettingsView: View {
     /// turning it on starts the well at `fallback`, so the color doesn't jump.
     private func optionalColorRow(_ title: String, hex: Binding<String>, fallback: NSColor) -> some View {
         HStack {
-            Toggle(title, isOn: Binding(
+            Toggle(localized(title), isOn: Binding(
                 get: { !hex.wrappedValue.isEmpty },
                 set: { on in hex.wrappedValue = on ? fallback.hexString : "" }))
             Spacer()
@@ -1080,7 +1091,7 @@ struct ThemeBrowser: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: 3)
                         .stroke(Color.secondary.opacity(0.35), lineWidth: 0.5))
-            Text(e.name).lineLimit(1)
+            Text(e.name == DamsonTheme.customName ? localized("Custom") : e.name).lineLimit(1)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 8)
@@ -1159,23 +1170,23 @@ struct ThemePreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Group {
-                Text("➜ ").foregroundColor(col(2))
-                    + Text("~/dev/damson ").foregroundColor(col(4))
-                    + Text("git:(").foregroundColor(fg)
-                    + Text("main").foregroundColor(col(1))
-                    + Text(")").foregroundColor(fg)
-                Text("$ ").foregroundColor(col(2))
-                    + Text("ls ").foregroundColor(fg)
-                    + Text("-la").foregroundColor(col(3))
-                Text("# building project…").foregroundColor(col(8))
-                Text("hello ").foregroundColor(fg)
-                    + Text("world ").foregroundColor(col(5))
-                    + Text("✓").foregroundColor(col(6))
+                Text(verbatim: "➜ ").foregroundColor(col(2))
+                    + Text(verbatim: "~/dev/damson ").foregroundColor(col(4))
+                    + Text(verbatim: "git:(").foregroundColor(fg)
+                    + Text(verbatim: "main").foregroundColor(col(1))
+                    + Text(verbatim: ")").foregroundColor(fg)
+                Text(verbatim: "$ ").foregroundColor(col(2))
+                    + Text(verbatim: "ls ").foregroundColor(fg)
+                    + Text(verbatim: "-la").foregroundColor(col(3))
+                Text(verbatim: "# building project…").foregroundColor(col(8))
+                Text(verbatim: "hello ").foregroundColor(fg)
+                    + Text(verbatim: "world ").foregroundColor(col(5))
+                    + Text(verbatim: "✓").foregroundColor(col(6))
             }
             .font(.system(size: 11, design: .monospaced))
 
             Spacer(minLength: 6)
-            Text("ANSI").font(.system(size: 9)).foregroundColor(fg.opacity(0.6))
+            Text(verbatim: "ANSI").font(.system(size: 9)).foregroundColor(fg.opacity(0.6))
             HStack(spacing: 3) { ForEach(0..<8, id: \.self) { swatch($0) } }
             HStack(spacing: 3) { ForEach(8..<16, id: \.self) { swatch($0) } }
         }
@@ -1196,11 +1207,15 @@ struct CustomThemeEditor: View {
     @State private var data: CustomThemeData = CustomTheme.load()
 
     private static let ansiNames = [
-        "0 Black", "1 Red", "2 Green", "3 Yellow",
-        "4 Blue", "5 Magenta", "6 Cyan", "7 White",
-        "8 Br Black", "9 Br Red", "10 Br Green", "11 Br Yellow",
-        "12 Br Blue", "13 Br Magenta", "14 Br Cyan", "15 Br White",
+        localized("Black"), localized("Red"), localized("Green"), localized("Yellow"),
+        localized("Blue"), localized("Magenta"), localized("Cyan"), localized("White"),
     ]
+
+    /// "1 Red", "9 Br Red".
+    private func ansiName(_ i: Int) -> String {
+        let name = Self.ansiNames[i % 8]
+        return "\(i) " + (i < 8 ? name : String(localized: "Br \(name)"))
+    }
 
     var body: some View {
         // Starting point for copying colors from a preset.
@@ -1220,7 +1235,7 @@ struct CustomThemeEditor: View {
         ColorPicker("Cursor", selection: hexBinding(\.cursor))
 
         ForEach(0..<16, id: \.self) { i in
-            ColorPicker(Self.ansiNames[i], selection: ansiBinding(i))
+            ColorPicker(ansiName(i), selection: ansiBinding(i))
         }
     }
 
@@ -1349,11 +1364,11 @@ extension DamsonConfig {
 extension IMECompositionStyle {
     var displayName: String {
         switch self {
-        case .none: return "None (no display, default)"
-        case .underline: return "Underline (thin)"
-        case .thickUnderline: return "Thick Underline (thick)"
-        case .background: return "Background (highlight)"
-        case .both: return "Background + Underline"
+        case .none: return String(localized: "None (no display, default)")
+        case .underline: return String(localized: "Underline (thin)")
+        case .thickUnderline: return String(localized: "Thick Underline (thick)")
+        case .background: return String(localized: "Background (highlight)")
+        case .both: return String(localized: "Background + Underline")
         }
     }
 }

@@ -22,7 +22,7 @@ final class CommandNotifications: NSObject, UNUserNotificationCenterDelegate {
                       appActive: NSApp.isActive, paneFocused: self.isFocused?(session) == true) else { return }
             let content = UNMutableNotificationContent()
             content.title = CommandNotificationPolicy.title(for: result)
-            content.body = session.currentWorkingDirectory ?? session.currentDirectory ?? "Damson terminal"
+            content.body = session.currentWorkingDirectory ?? session.currentDirectory ?? localized("Damson terminal")
             // Route the click by pane id, not a retained closure: the registry holds sessions
             // weakly, and restored panes keep their id across a keeper relaunch.
             content.userInfo = [Self.paneKey: PaneRegistry.shared.id(for: session).uuidString]
@@ -45,8 +45,8 @@ final class CommandNotifications: NSObject, UNUserNotificationCenterDelegate {
                 UserDefaults.standard.set(granted, forKey: Self.enabledKey)
                 if !granted {
                     let alert = NSAlert()
-                    alert.messageText = "Notifications are disabled"
-                    alert.informativeText = error?.localizedDescription ?? "Allow Damson notifications in System Settings → Notifications."
+                    alert.messageText = String(localized: "Notifications are disabled")
+                    alert.informativeText = error?.localizedDescription ?? localized("Allow Damson notifications in System Settings → Notifications.")
                     alert.runModal()
                 }
             }

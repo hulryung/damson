@@ -1,0 +1,699 @@
+/* Korean. The key is the English text in the source; see Sources/damson/Localization.swift.
+   %@ stands for text, %lld for a number, in the order of the English. */
+
+/* DamsonAgents/AgentActivity.swift */
+"explicit report at %@" = "%@에 직접 보고함";
+"explicit report" = "직접 보고함";
+"Claude observation" = "Claude 기록에서 확인";
+"State unknown · no report from %@" = "상태를 알 수 없음 · %@에서 받은 보고 없음";
+"running" = "작업 중";
+"waiting" = "응답 기다림";
+"idle" = "대기 중";
+"completed" = "완료";
+"failed" = "실패";
+"unknown" = "알 수 없음";
+
+/* DamsonAgents/AgentBadge.swift */
+"working" = "작업 중";
+"running a command" = "명령 실행 중";
+"waiting for you" = "응답을 기다리는 중";
+"starting" = "시작하는 중";
+
+/* DamsonComputer/ComputerHelper.swift */
+"Desktop idle" = "데스크탑 대기 중";
+"Stop Desktop Control" = "데스크탑 제어 중지";
+"Resume Desktop Control" = "데스크탑 제어 재개";
+"Set Up Permissions…" = "권한 설정…";
+"Accessibility Settings…" = "손쉬운 사용 설정…";
+"Screen Recording Settings…" = "화면 기록 설정…";
+"Show Helper in Finder" = "Finder에서 도우미 보기";
+"Show Session Logs" = "세션 로그 보기";
+"Quit Damson Computer" = "Damson Computer 종료";
+"Desktop paused" = "데스크탑 일시 정지됨";
+"Desktop: %@" = "데스크탑: %@";
+
+/* DamsonComputer/ComputerPermissionSetup.swift */
+"Set Up Damson Computer" = "Damson Computer 설정";
+"Choose each permission below. Damson Computer will request access from macOS, then open the matching settings page. Turn on Damson Computer in the list." = "아래에서 권한을 하나씩 선택하세요. Damson Computer가 macOS에 권한을 요청한 다음 해당 설정 화면을 엽니다. 목록에서 Damson Computer를 켜세요.";
+"1. Add to Accessibility…" = "1. 손쉬운 사용에 추가…";
+"2. Add to Screen Recording…" = "2. 화면 기록에 추가…";
+"Still missing? Click + in System Settings, press ⌘⇧G, paste the helper path below, then click Open. If macOS asks you to restart the helper, quit it from the DC menu and start it again." = "목록에 없나요? 시스템 설정에서 +를 클릭하고 ⌘⇧G를 누른 다음, 아래의 도우미 경로를 붙여넣고 열기를 클릭하세요. macOS가 도우미를 다시 시작하라고 하면 DC 메뉴에서 종료한 뒤 다시 시작하세요.";
+"Copy Helper Path" = "도우미 경로 복사";
+"Allowed" = "허용됨";
+"Needs permission" = "권한 필요";
+"Accessibility: %@" = "손쉬운 사용: %@";
+"Screen Recording: %@" = "화면 기록: %@";
+
+/* DamsonProjectInfo/ProjectSnapshot.swift */
+"Folder: %@" = "폴더: %@";
+"Git: folder no longer exists" = "Git: 폴더가 더 이상 없습니다";
+"Git: not installed (install the command line developer tools or Homebrew git)" = "Git: 설치되어 있지 않습니다(명령어 라인 개발자 도구나 Homebrew git을 설치하세요)";
+"Git: this folder is not a repository" = "Git: 이 폴더는 저장소가 아닙니다";
+"Git: inside a Git directory or bare repository, no work tree" = "Git: Git 디렉터리나 bare 저장소 안이라 작업 트리가 없습니다";
+"Git: unavailable (%@)" = "Git: 확인할 수 없음(%@)";
+"Repository: %@" = "저장소: %@";
+"Branch: %@" = "브랜치: %@";
+"Branch: detached HEAD at %@" = "브랜치: 분리된 HEAD(%@)";
+"Branch: detached HEAD" = "브랜치: 분리된 HEAD";
+"Branch: unavailable (%@)" = "브랜치: 확인할 수 없음(%@)";
+"Changed files: %lld" = "변경된 파일: %lld개";
+"Changed files: more than %lld (status output too large to count)" = "변경된 파일: %lld개 초과(상태 출력이 너무 커서 셀 수 없음)";
+"Changed files: unavailable (%@)" = "변경된 파일: 확인할 수 없음(%@)";
+"Listening services: process ownership unavailable for this session" = "열린 서비스: 이 세션의 프로세스를 확인할 수 없습니다";
+"Listening services: foreground process group %@ has exited" = "열린 서비스: 포그라운드 프로세스 그룹(%@)이 종료되었습니다";
+"Listening services of foreground process group %@: unavailable (%@)" = "포그라운드 프로세스 그룹 %@의 열린 서비스: 확인할 수 없음(%@)";
+"TCP listeners of this pane's foreground job (process group %@):" = "이 패인의 포그라운드 작업이 연 TCP 포트(프로세스 그룹 %@):";
+"None found" = "없음";
+"Try in browser (HTTP protocol not verified):" = "브라우저에서 열어 보기(HTTP인지는 확인하지 않음):";
+"TCP listeners are not necessarily HTTP services." = "TCP 포트가 모두 HTTP 서비스인 것은 아닙니다.";
+"Snapshot only; Refresh checks this same folder again." = "지금 시점의 정보입니다. 새로 고침을 누르면 같은 폴더를 다시 확인합니다.";
+
+/* DamsonSettings/QuickTerminalShortcut.swift */
+"A global shortcut needs ⌘ or ⌃, so it can't swallow ordinary typing." = "전역 단축키에는 ⌘나 ⌃가 들어가야 합니다. 그래야 평소 입력을 가로채지 않습니다.";
+
+/* DamsonSettings/SettingsCatalog.swift */
+"This file is not a Damson settings file." = "Damson 설정 파일이 아닙니다.";
+"This file was saved by a newer Damson (format %lld). Update Damson to import it." = "더 새로운 버전의 Damson에서 저장한 파일입니다(형식 %lld). 가져오려면 Damson을 업데이트하세요.";
+
+/* DamsonTabGroups/RestorableLayout.swift */
+"The saved workspaces were written by a newer version of Damson (format %lld). Update Damson to use them; the file has been left unchanged." = "저장된 작업 공간은 더 새로운 버전의 Damson에서 만든 것입니다(형식 %lld). 사용하려면 Damson을 업데이트하세요. 파일은 그대로 두었습니다.";
+"The saved workspaces file could not be read. It has been left unchanged; move or repair ~/Library/Application Support/Damson/workspaces.json to start over." = "저장된 작업 공간 파일을 읽을 수 없습니다. 파일은 그대로 두었습니다. 새로 시작하려면 ~/Library/Application Support/Damson/workspaces.json을 옮기거나 고치세요.";
+
+/* DamsonTerminal/CommandLifecycle.swift */
+"Succeeded" = "성공";
+"Failed (exit %lld)" = "실패(종료 코드 %lld)";
+"Finished (status unknown)" = "끝남(결과를 알 수 없음)";
+
+/* DamsonTerminal/DamsonTerminalView.swift */
+"Open File" = "파일 열기";
+"Reveal in Finder" = "Finder에서 보기";
+"Quick Look" = "훑어보기";
+"Open in Editor" = "편집기에서 열기";
+"New Terminal Here" = "여기에서 새로운 터미널 열기";
+"Copy File Path" = "파일 경로 복사";
+"Copy File URI" = "파일 URI 복사";
+"Open Link" = "링크 열기";
+"Copy Link Address" = "링크 주소 복사";
+"Copy" = "복사하기";
+"Paste" = "붙여넣기";
+"Select All" = "모두 선택";
+"Copy Last Command Output" = "마지막 명령 출력 복사";
+"Find…" = "찾기…";
+"Return to Prompt" = "프롬프트로 돌아가기";
+"Open Working Folder in Finder" = "Finder에서 작업 폴더 열기";
+"Copy Working Folder Path" = "작업 폴더 경로 복사";
+"Split Horizontally" = "좌우로 분할";
+"Split Vertically" = "상하로 분할";
+
+/* DamsonTerminal/FindOverlayView.swift */
+"Find" = "찾기";
+"1 match" = "1개 일치";
+"%lld matches" = "%lld개 일치";
+
+/* DamsonTerminal/LinkOpener.swift */
+"Open this link in another app?" = "이 링크를 다른 앱에서 열까요?";
+"Open" = "열기";
+"Cancel" = "취소";
+
+/* DamsonTerminal/MetalRender/CursorMotionStyle.swift */
+"Jump" = "바로 이동";
+"Smooth" = "부드럽게";
+"Smooth with trail" = "부드럽게 + 잔상";
+
+/* DamsonTerminal/MetalRender/GlyphAnimStyle.swift */
+"None" = "없음";
+"Fade in" = "서서히 나타나기";
+"Pop (springing out)" = "팝(튀어나오기)";
+"Slide up (rising in)" = "슬라이드(아래에서 올라오기)";
+"Typewriter (stamping down)" = "타자기(위에서 찍기)";
+"Flip (turning in)" = "뒤집기(돌면서 나타나기)";
+"Drop (falling in with a bounce)" = "낙하(떨어져 튕기기)";
+"Dissolve (gathering in)" = "디졸브(흩어진 점이 모이기)";
+"Burn (igniting in)" = "연소(타오르며 나타나기)";
+"Glitch (tearing in)" = "글리치(지직거리며 나타나기)";
+"Burst (colorful gather-in)" = "버스트(색색의 조각이 모이기)";
+"Fade out" = "서서히 사라지기";
+"Collapse (shrinking away)" = "축소(작아지며 사라지기)";
+"Slide down (dropping out)" = "슬라이드(아래로 떨어지기)";
+"Unstamp (lifting off)" = "타자기(위로 떼어 내기)";
+"Flip (turning away)" = "뒤집기(돌면서 사라지기)";
+"Drop (falling away)" = "낙하(떨어져 사라지기)";
+"Dissolve (scattering away)" = "디졸브(점으로 흩어지기)";
+"Burn (charring away)" = "연소(타서 사라지기)";
+"Glitch (tearing apart)" = "글리치(지직거리며 찢어지기)";
+"Burst (colorful burst-out)" = "버스트(색색의 조각으로 터지기)";
+
+/* DamsonTerminal/MetalRender/ScreenEffect.swift */
+"CRT (scanlines + glow)" = "CRT(주사선 + 번짐)";
+"CRT Trinitron (RGB aperture grille)" = "CRT 트리니트론(RGB 애퍼처 그릴)";
+"Green Phosphor (green monochrome CRT)" = "녹색 인광(녹색 단색 CRT)";
+"Amber Phosphor (amber monochrome CRT)" = "호박색 인광(호박색 단색 CRT)";
+"VHS (color fringe + grain)" = "VHS(색 번짐 + 노이즈)";
+"Grayscale (black & white)" = "흑백";
+"Sepia (vintage warm)" = "세피아(빈티지 색감)";
+"Blueprint (blue monochrome)" = "청사진(파란색 단색)";
+"Bloom (soft glow)" = "블룸(부드러운 빛 번짐)";
+"Pixelate (chunky retro blocks)" = "픽셀화(굵은 레트로 블록)";
+"Invert (negative)" = "반전(네거티브)";
+"Rain on Glass (drops + condensation)" = "유리창의 비(물방울 + 김 서림)";
+"Snowfall (drifting flakes)" = "눈(흩날리는 눈송이)";
+"Underwater (waves + bubbles)" = "물속(물결 + 기포)";
+
+/* damson/AboutView.swift */
+"About Damson" = "Damson에 관하여";
+"The terminal built only for macOS." = "오직 macOS만을 위한 터미널.";
+"Version %@ (%@)" = "버전 %@(%@)";
+"Website" = "웹사이트";
+"Releases" = "릴리스";
+"License" = "라이선스";
+"Damson License" = "Damson 라이선스";
+"Done" = "완료";
+
+/* damson/ActivePaneIndicator.swift */
+"Dim inactive (dim the inactive pane)" = "비활성 패인 어둡게";
+"Accent border (highlighted border)" = "강조 테두리(눈에 띄는 테두리)";
+"Subtle border (faint border)" = "은은한 테두리(옅은 테두리)";
+"Dim + accent border (both)" = "어둡게 + 강조 테두리";
+"None (no indicator)" = "없음(표시하지 않음)";
+"Automatic (black on dark, background on light)" = "자동(어두운 테마는 검은색, 밝은 테마는 배경색)";
+"Black" = "검은색";
+"Theme background" = "테마 배경색";
+
+/* damson/CommandNotifications.swift */
+"Damson terminal" = "Damson 터미널";
+"Notifications are disabled" = "알림이 꺼져 있습니다";
+"Allow Damson notifications in System Settings → Notifications." = "시스템 설정 → 알림에서 Damson 알림을 허용하세요.";
+
+/* damson/CommandPalette.swift */
+"Search commands, tabs, or folders…" = "명령, 탭, 폴더 검색…";
+
+/* damson/ComputerControlPanel.swift */
+"Checking computer helper…" = "컴퓨터 제어 도우미 확인 중…";
+"Computer Control" = "컴퓨터 제어";
+"One task can control the desktop at a time. Moving the mouse or typing stops an active session. Resume explicitly when you are ready." = "한 번에 한 작업만 데스크탑을 제어할 수 있습니다. 마우스를 움직이거나 키를 누르면 진행 중인 세션이 멈춥니다. 준비되면 직접 재개하세요.";
+"Start Helper" = "도우미 시작";
+"Stop" = "중지";
+"Resume" = "재개";
+"macOS Permissions" = "macOS 권한";
+"Use Set Up Permissions to request access from the helper and add it to macOS settings. The setup window shows the exact helper path and can copy it for the + dialog." = "권한 설정을 누르면 도우미가 접근 권한을 요청하고 macOS 설정에 추가됩니다. 설정 윈도우에서 도우미의 정확한 경로를 보고, + 대화상자에 붙여넣을 수 있게 복사할 수 있습니다.";
+"The helper is not bundled in this build. Use scripts/build-app.sh to build the complete app." = "이 빌드에는 도우미가 들어 있지 않습니다. scripts/build-app.sh로 전체 앱을 빌드하세요.";
+"Computer helper is not installed" = "컴퓨터 제어 도우미가 설치되어 있지 않습니다";
+"Use a Damson build that includes Damson Computer." = "Damson Computer가 포함된 Damson 빌드를 사용하세요.";
+"Invalid helper response." = "도우미의 응답이 올바르지 않습니다.";
+"allowed" = "허용됨";
+"needed" = "필요함";
+"Paused — mouse or keyboard activity interrupted the task." = "일시 정지됨 — 마우스나 키보드 입력이 있어 작업을 멈췄습니다.";
+"Paused — desktop control is stopped." = "일시 정지됨 — 데스크탑 제어가 중지되었습니다.";
+"In use: %@" = "사용 중: %@";
+"Target app PID: %@" = "대상 앱 PID: %@";
+"Ready — no task owns the desktop." = "준비됨 — 데스크탑을 사용하는 작업이 없습니다.";
+"Helper: %@" = "도우미: %@";
+"Helper is stopped or unavailable." = "도우미가 중지되었거나 사용할 수 없습니다.";
+"Start Helper to enable computer control." = "컴퓨터 제어를 사용하려면 도우미를 시작하세요.";
+
+/* damson/FontPreview.swift */
+"System Font" = "시스템 서체";
+"Preview unavailable" = "미리보기를 표시할 수 없음";
+"Fixed-width only" = "고정폭만 사용";
+"Each shown with %@ for borders and columns." = "테두리와 열에 쓰는 서체: %@";
+"Each shown with %@ for prose." = "본문에 쓰는 서체: %@";
+"Each shown on its own; proportional text is off." = "각 서체를 단독으로 표시합니다. 가변폭 텍스트가 꺼져 있습니다.";
+"Compare" = "비교";
+"Proportional fonts" = "가변폭 서체";
+"Fixed-width fonts" = "고정폭 서체";
+"Filter" = "필터";
+"Revert" = "되돌리기";
+"No matching fonts" = "일치하는 서체 없음";
+
+/* damson/KeyBindings.swift */
+"Application" = "응용 프로그램";
+"File" = "파일";
+"Edit" = "편집";
+"View" = "보기";
+"Split" = "분할";
+"Layout" = "레이아웃";
+"Window" = "윈도우";
+"Command Palette…" = "명령 팔레트…";
+"Settings…" = "설정…";
+"Quit Damson" = "Damson 종료";
+"New Window" = "새로운 윈도우";
+"New Tab" = "새로운 탭";
+"Close Tab" = "탭 닫기";
+"Close Window" = "윈도우 닫기";
+"Find Next" = "다음 찾기";
+"Find Previous" = "이전 찾기";
+"Zoom In" = "확대";
+"Zoom Out" = "축소";
+"Actual Size" = "실제 크기";
+"Proportional Text" = "가변폭 텍스트";
+"Jump to Previous Prompt" = "이전 프롬프트로 이동";
+"Jump to Next Prompt" = "다음 프롬프트로 이동";
+"Toggle Full Screen" = "전체 화면 켜기/끄기";
+"Toggle Performance HUD" = "성능 HUD 켜기/끄기";
+"Toggle Apple Metal HUD" = "Apple Metal HUD 켜기/끄기";
+"Focus Pane Left" = "왼쪽 패인으로 이동";
+"Focus Pane Right" = "오른쪽 패인으로 이동";
+"Focus Pane Down" = "아래쪽 패인으로 이동";
+"Focus Pane Up" = "위쪽 패인으로 이동";
+"Swap Pane Left" = "왼쪽 패인과 자리 바꾸기";
+"Swap Pane Right" = "오른쪽 패인과 자리 바꾸기";
+"Swap Pane Down" = "아래쪽 패인과 자리 바꾸기";
+"Swap Pane Up" = "위쪽 패인과 자리 바꾸기";
+"Layout: Columns 20 / 60 / 20" = "레이아웃: 세 열 20 / 60 / 20";
+"Layout: Two Columns" = "레이아웃: 두 열";
+"Layout: Three Columns" = "레이아웃: 세 열";
+"Layout: Two Rows" = "레이아웃: 두 행";
+"Layout: 2×2 Grid" = "레이아웃: 2×2 격자";
+"Layout: Main + Right" = "레이아웃: 메인 + 오른쪽";
+"Layout: Main + Stacked Right" = "레이아웃: 메인 + 오른쪽 상하";
+"Show Next Tab" = "다음 탭 보기";
+"Show Previous Tab" = "이전 탭 보기";
+
+/* damson/KeyRecorderField.swift */
+"Disabled" = "사용 안 함";
+"Press shortcut…" = "단축키를 누르세요…";
+
+/* damson/KeysSettingsView.swift */
+"Reset All to Defaults" = "모두 기본값으로 재설정";
+"Also bound to: %@" = "같은 단축키를 쓰는 명령: %@";
+"Disable this shortcut" = "이 단축키 사용 안 함";
+"Reset to default (%@)" = "기본값으로 재설정(%@)";
+
+/* damson/NewTabDirectory.swift */
+"Home (home directory)" = "홈(홈 디렉터리)";
+"Current (inherit current directory)" = "현재 위치(현재 디렉터리 이어받기)";
+
+/* damson/PaneIndicatorPreview.swift */
+"Preview of an active and an inactive pane" = "활성 패인과 비활성 패인 미리보기";
+
+/* damson/PaneLayoutTemplate.swift */
+"Columns 20 / 60 / 20" = "세 열 20 / 60 / 20";
+"Two Columns" = "두 열";
+"Three Columns" = "세 열";
+"Two Rows" = "두 행";
+"2×2 Grid" = "2×2 격자";
+"Main + Right" = "메인 + 오른쪽";
+"Main + Stacked Right" = "메인 + 오른쪽 상하";
+
+/* damson/PaneTreeView.swift */
+"split panes" = "분할된 패인";
+"terminal pane" = "터미널 패인";
+"Terminal pane" = "터미널 패인";
+"%@ (active)" = "%@(활성)";
+"Pane divider" = "패인 구분선";
+
+/* damson/PermissionsSettings.swift */
+"Notifications" = "알림";
+"Full Disk Access" = "전체 디스크 접근 권한";
+"Screen Recording" = "화면 기록";
+"Accessibility" = "손쉬운 사용";
+"Automation" = "자동화";
+"Tells you when a long command finishes or an agent needs you." = "오래 걸린 명령이 끝나거나 에이전트가 응답을 기다릴 때 알려 줍니다.";
+"Lets commands read protected folders such as Mail, Messages and other apps' data." = "명령이 메일, 메시지, 다른 앱의 데이터처럼 보호된 폴더를 읽을 수 있습니다.";
+"Lets commands such as screencapture see the screen. Takes effect after Damson restarts." = "screencapture 같은 명령이 화면을 볼 수 있습니다. Damson을 다시 시작하면 적용됩니다.";
+"Lets commands control other apps: UI scripting, sending keystrokes and clicks." = "명령이 다른 앱을 제어할 수 있습니다(UI 스크립트, 키 입력, 클릭).";
+"Lets commands send Apple Events (osascript). macOS asks once per target app." = "명령이 Apple Event를 보낼 수 있습니다(osascript). macOS가 대상 앱마다 한 번씩 묻습니다.";
+"Computer Control helper" = "컴퓨터 제어 도우미";
+"Damson Computer is a separate app with its own Accessibility and Screen Recording permissions." = "Damson Computer는 손쉬운 사용과 화면 기록 권한을 따로 받는 별도의 앱입니다.";
+"Set Up…" = "설정하기…";
+"macOS decides these, not Damson: a button asks macOS to prompt where it can and otherwise opens the matching page of System Settings. They cover every program you run in a pane." = "권한은 Damson이 아니라 macOS가 정합니다. 버튼을 누르면 가능한 경우 macOS가 권한을 묻고, 그렇지 않으면 시스템 설정의 해당 화면이 열립니다. 권한은 패인에서 실행하는 모든 프로그램에 적용됩니다.";
+"Open Settings…" = "설정 열기…";
+"Grant…" = "허용하기…";
+"Not allowed" = "허용 안 됨";
+
+/* damson/ProjectSummary.swift */
+"Project Summary" = "프로젝트 요약";
+"Refresh" = "새로 고침";
+"Loading…" = "불러오는 중…";
+
+/* damson/QuickTerminalHotkey.swift */
+"This shortcut is already registered. Choose a different one in Settings → Window → Quick Terminal." = "이미 등록된 단축키입니다. 설정 → 윈도우 → 빠른 터미널에서 다른 단축키를 선택하세요.";
+"macOS refused to register the shortcut (error %@). Choose a different one in Settings → Window → Quick Terminal." = "macOS가 단축키를 등록하지 못했습니다(오류 %@). 설정 → 윈도우 → 빠른 터미널에서 다른 단축키를 선택하세요.";
+
+/* damson/QuickTerminalSettings.swift */
+"Shortcut" = "단축키";
+"%@ is already Damson's shortcut for %@. Rebind it in Keys first, or pick another." = "이미 Damson에서 쓰는 단축키입니다: %@(%@). 먼저 단축키 화면에서 바꾸거나 다른 단축키를 선택하세요.";
+
+/* damson/SettingCost.swift */
+"High GPU use: this effect redraws the window up to 60 times a second for as long as it is visible, even when the terminal is idle. Expect more heat and shorter battery life." = "GPU 사용량 높음: 이 효과는 터미널을 쓰지 않을 때도 윈도우가 보이는 동안 초당 최대 60번 화면을 다시 그립니다. 발열이 늘고 배터리 사용 시간이 줄어듭니다.";
+"Slightly higher GPU use while the screen is changing. Nothing extra when idle." = "화면이 바뀌는 동안 GPU를 조금 더 씁니다. 쓰지 않을 때는 차이가 없습니다.";
+"Higher GPU and CPU use while you type or delete. Nothing extra when idle." = "입력하거나 지우는 동안 GPU와 CPU를 더 씁니다. 쓰지 않을 때는 차이가 없습니다.";
+"Higher GPU and CPU use while the cursor is moving. Nothing extra when idle." = "커서가 움직이는 동안 GPU와 CPU를 더 씁니다. 쓰지 않을 때는 차이가 없습니다.";
+"Higher CPU use while text is streaming or scrolling. Nothing extra when idle." = "텍스트가 출력되거나 스크롤되는 동안 CPU를 더 씁니다. 쓰지 않을 때는 차이가 없습니다.";
+"Slightly higher CPU use while text is streaming or scrolling. Nothing extra when idle." = "텍스트가 출력되거나 스크롤되는 동안 CPU를 조금 더 씁니다. 쓰지 않을 때는 차이가 없습니다.";
+
+/* damson/SettingsChrome.swift */
+"%lld changed" = "%lld개 변경됨";
+"Reset" = "재설정";
+"Reset the settings in %@ to their defaults" = "%@ 설정을 기본값으로 재설정";
+"Changed from the default" = "기본값에서 변경됨";
+"No matching settings" = "일치하는 설정 없음";
+"Search settings" = "설정 검색";
+
+/* damson/SettingsTransfer.swift */
+"Export Damson Settings" = "Damson 설정 내보내기";
+"Couldn't export settings" = "설정을 내보낼 수 없습니다";
+"Import Damson Settings" = "Damson 설정 가져오기";
+"%lld settings imported." = "설정 %lld개를 가져왔습니다.";
+"%lld skipped because this version of Damson doesn't know them: %@" = "이 버전의 Damson이 모르는 설정 %lld개는 건너뛰었습니다: %@";
+"Settings imported" = "설정을 가져왔습니다";
+"Couldn't import settings" = "설정을 가져올 수 없습니다";
+
+/* damson/SettingsView.swift */
+"Drawn exactly as a pane would be." = "실제 패인에 그려지는 모습 그대로입니다.";
+"Compare Fonts…" = "서체 비교…";
+"Font" = "서체";
+"Size" = "크기";
+"Fixed-width font" = "고정폭 서체";
+"Nerd Fonts (powerline/icon glyphs)" = "Nerd Font(powerline/아이콘 포함)";
+"Monospaced" = "고정폭";
+"Proportional text" = "가변폭 텍스트";
+"Draw prose in the proportional font below. Borders, rules, icons and the start of each column stay in the fixed-width font. Columns separated by a single space can drift; switch it off from the View menu when you need every column exact." = "본문을 아래의 가변폭 서체로 그립니다. 테두리, 선, 아이콘, 각 열의 시작 위치는 고정폭 서체를 유지합니다. 공백 하나로만 나뉜 열은 어긋날 수 있으니, 모든 열이 정확해야 할 때는 보기 메뉴에서 끄세요.";
+"Proportional font" = "가변폭 서체";
+"Korean font" = "한글 서체";
+"Automatic" = "자동";
+"Automatic uses the fixed-width font's own Hangul, or D2Coding when it has none. Proportional text keeps its own font." = "자동은 고정폭 서체에 들어 있는 한글을 쓰고, 없으면 D2Coding을 씁니다. 가변폭 텍스트에는 가변폭 서체가 그대로 쓰입니다.";
+"Ligatures" = "합자";
+"Programming ligatures like => != -> ===. Shown only when the font supports them (Fira Code, JetBrains Mono, D2CodingLigature, etc.), and not while proportional text is on." = "=> != -> === 같은 프로그래밍 합자입니다. 서체가 지원할 때만 보이며(Fira Code, JetBrains Mono, D2CodingLigature 등), 가변폭 텍스트를 켠 동안에는 적용되지 않습니다.";
+"Ambiguous-width symbols as double width" = "폭이 모호한 기호를 두 칸으로 표시";
+"Give circled numbers/letters (①②Ⓐ), ※, ★ and similar CJK-font full-width symbols two cells so they show at their designed size, even in runs. Apps that assume one cell (most TUIs) may misalign columns; existing lines re-render on new output." = "원문자(①②Ⓐ), ※, ★처럼 한중일 서체에서 전각인 기호에 두 칸을 주어, 이어서 나와도 원래 크기로 보이게 합니다. 한 칸으로 계산하는 앱(대부분의 TUI)에서는 열이 어긋날 수 있습니다. 이미 있는 줄은 새로 출력될 때 바뀝니다.";
+"Theme" = "테마";
+"Match macOS appearance" = "macOS 화면 모드에 맞추기";
+"Theme for" = "테마를 고를 모드";
+"Light" = "라이트";
+"Dark" = "다크";
+"Tab Bar" = "탭 막대";
+"Tab Bar Position" = "탭 막대 위치";
+"Compact windows only. Slide and Crossfade move horizontally in every layout, just like trackpad swipes." = "컴팩트 윈도우에만 적용됩니다. 슬라이드와 크로스페이드는 어느 배치에서나 트랙패드로 쓸어 넘길 때처럼 좌우로 움직입니다.";
+"Auto-hide Tab Sidebar" = "탭 사이드바 자동으로 가리기";
+"Left and right tabs collapse to short titles. Hover to expand over the terminal. Drag the inner edge to resize or double-click to reset." = "왼쪽과 오른쪽 탭이 짧은 제목으로 접힙니다. 포인터를 올리면 터미널 위로 펼쳐집니다. 안쪽 가장자리를 드래그해 너비를 조절하고, 이중 클릭하면 원래대로 돌아갑니다.";
+"Transparent tab bar" = "투명한 탭 막대";
+"When off (default), the tab bar is a solid theme background color; when on, it's frosted-glass translucent." = "끄면(기본값) 탭 막대가 테마 배경색으로 채워지고, 켜면 반투명 유리처럼 보입니다.";
+"Always Show Scrollbar" = "스크롤 막대 항상 보기";
+"When off (default), the scrollbar fades in while you scroll and when the pointer nears the right edge; when on, it stays visible whenever there is scrollback." = "끄면(기본값) 스크롤하거나 포인터가 오른쪽 가장자리에 가까워질 때만 스크롤 막대가 나타납니다. 켜면 스크롤백이 있는 동안 항상 보입니다.";
+"Tab Transition" = "탭 전환 효과";
+"New Tab Directory" = "새로운 탭의 디렉터리";
+"Starting location for new tabs. Splits always inherit the current pane's directory. Shell integration (zsh OSC 7) is injected automatically." = "새로운 탭이 시작되는 위치입니다. 분할한 패인은 항상 현재 패인의 디렉터리를 이어받습니다. 셸 통합(zsh OSC 7)은 자동으로 적용됩니다.";
+"Padding" = "여백";
+"Horizontal" = "가로";
+"Vertical" = "세로";
+"Inner space between the window edges and the terminal content. Applies live; the grid size (cols×rows) adjusts to the remaining area." = "윈도우 가장자리와 터미널 내용 사이의 여백입니다. 바로 적용되며, 남은 공간에 맞춰 격자 크기(열×행)가 바뀝니다.";
+"Transparency" = "투명도";
+"Background Opacity" = "배경 불투명도";
+"Background Blur" = "배경 흐리게";
+"Blur Amount" = "흐림 정도";
+"Lowering the background opacity lets what's behind the window show through. Blur softens that backdrop; a higher amount hides more of it (no effect at 100% opacity). 100% opacity uses the least GPU while output is streaming; when nothing changes there is no difference." = "배경 불투명도를 낮추면 윈도우 뒤가 비쳐 보입니다. 흐리게 하면 그 배경이 부드러워지고, 정도를 높일수록 더 가려집니다(불투명도 100%에서는 효과 없음). 출력이 계속되는 동안에는 불투명도 100%가 GPU를 가장 적게 쓰며, 화면이 바뀌지 않을 때는 차이가 없습니다.";
+"Quick Terminal" = "빠른 터미널";
+"Global quick-terminal shortcut" = "전역 빠른 터미널 단축키";
+"From any app, the shortcut shows or hides one dedicated terminal window; its shell keeps running while hidden. Only that exact chord is taken — it must include ⌘ or ⌃. If another app already owns it, the setting turns itself off and says so. Tools → Show/Hide Quick Terminal works without it." = "어느 앱에서든 단축키로 전용 터미널 윈도우 하나를 보이거나 가립니다. 가려진 동안에도 셸은 계속 실행됩니다. 지정한 조합만 사용하며 ⌘나 ⌃가 들어가야 합니다. 다른 앱이 이미 쓰고 있으면 이 설정이 꺼지고 알려 줍니다. 도구 → 빠른 터미널 보기/가리기는 단축키 없이도 쓸 수 있습니다.";
+"Screen Effect" = "화면 효과";
+"Effect" = "효과";
+"Intensity" = "강도";
+"An effect applied across the whole screen — CRT, phosphor, bloom, and more. Rain, snow and underwater keep moving; the others are still." = "화면 전체에 적용되는 효과입니다(CRT, 인광, 블룸 등). 비, 눈, 물속 효과는 계속 움직이고 나머지는 멈춰 있습니다.";
+"Text Animation" = "텍스트 애니메이션";
+"On Type (appear)" = "입력할 때(나타남)";
+"On Delete (disappear)" = "지울 때(사라짐)";
+"A short animation played when glyphs appear or are erased near the cursor. Applies only to typing and deleting (excludes scrolling and bulk output)." = "커서 근처에서 글자가 나타나거나 지워질 때 보이는 짧은 애니메이션입니다. 입력하고 지울 때만 적용되며, 스크롤과 대량 출력에는 적용되지 않습니다.";
+"Scrollback" = "스크롤백";
+"Lines" = "줄 수";
+"Restore scrollback on relaunch" = "다시 실행할 때 스크롤백 복원";
+"Saves each pane's scrollback text on quit and shows it after relaunch (colors not preserved). Compact-mode windows only." = "종료할 때 각 패인의 스크롤백 텍스트를 저장하고 다시 실행하면 보여 줍니다(색은 보존되지 않음). 컴팩트 모드 윈도우에만 적용됩니다.";
+"Sessions" = "세션";
+"Keep sessions running across restarts" = "재시작해도 세션 계속 실행";
+"Update installs and \"Restart Damson\" keep every pane's program running and reattach after the relaunch; the quit dialog gains a \"Keep Sessions & Quit\" option. Compact-mode windows only." = "업데이트를 설치하거나 \"Damson 재시작\"을 선택해도 모든 패인의 프로그램이 계속 실행되고, 다시 열리면 이어집니다. 종료 대화상자에도 \"세션 유지하고 종료\"가 생깁니다. 컴팩트 모드 윈도우에만 적용됩니다.";
+"Cursor" = "커서";
+"Shape" = "모양";
+"Block" = "블록";
+"Underline" = "밑줄";
+"Bar" = "세로 막대";
+"Blink" = "깜빡임";
+"Motion" = "움직임";
+"The cursor slides to its new cell instead of jumping — about a tenth of a second, drawn on the GPU — and \"with trail\" leaves a fading smear along the way. Output that scrolls the screen still moves it instantly; only moves within the screen slide." = "커서가 새 칸으로 건너뛰지 않고 약 0.1초 동안 미끄러지듯 움직입니다(GPU로 그림). \"부드럽게 + 잔상\"은 지나간 자리에 사라지는 흔적을 남깁니다. 화면을 스크롤하는 출력에서는 바로 이동하고, 화면 안에서 움직일 때만 미끄러집니다.";
+"Animations" = "애니메이션";
+"IME Composition" = "입력기 조합";
+"Style" = "스타일";
+"How Korean / Japanese / Chinese composition is displayed while you type." = "한국어, 일본어, 중국어를 입력할 때 조합 중인 글자를 표시하는 방식입니다.";
+"Selection" = "선택";
+"Copy on select" = "선택하면 복사";
+"When on (default), selecting text (drag, or double-/triple-click) copies it to the clipboard immediately." = "켜면(기본값) 텍스트를 선택하는 즉시(드래그, 이중 클릭, 삼중 클릭) 클립보드에 복사합니다.";
+"Let programs copy to the clipboard" = "프로그램이 클립보드에 복사하도록 허용";
+"Copying in vim or tmux, over SSH too, reaches the Mac clipboard (OSC 52). Programs can never read the clipboard this way." = "vim이나 tmux에서 복사한 내용이 SSH 너머에서도 Mac 클립보드로 들어옵니다(OSC 52). 프로그램이 이 방법으로 클립보드를 읽을 수는 없습니다.";
+"Word separators" = "단어 구분 문자";
+"(none)" = "(없음)";
+"Extra characters that break a word on double-click (whitespace always breaks). Leave empty so paths and identifiers like /usr/local/bin select as one word." = "이중 클릭할 때 단어를 나누는 추가 문자입니다(공백은 항상 나눔). 비워 두면 /usr/local/bin 같은 경로와 식별자가 한 단어로 선택됩니다.";
+"Scroll" = "스크롤";
+"TUI Scroll Speed" = "TUI 스크롤 속도";
+"Trackpad scroll speed in mouse-tracking TUIs like Claude Code and tmux. Lower is slower. (No effect on normal scrollback scrolling.)" = "Claude Code나 tmux처럼 마우스를 직접 처리하는 TUI에서의 트랙패드 스크롤 속도입니다. 낮을수록 느립니다. (일반 스크롤백 스크롤에는 영향 없음)";
+"Command Notifications" = "명령 알림";
+"Notify when long commands finish" = "오래 걸린 명령이 끝나면 알림";
+"Minimum duration" = "최소 실행 시간";
+"%lld s" = "%lld초";
+"Posts a macOS notification when a shell command runs at least this long, unless its pane is focused in the frontmost window. Clicking it reveals the pane. Needs zsh shell integration (or a shell that emits OSC 133 C/D) and notification permission." = "셸 명령이 이 시간 이상 실행되면 끝났을 때 macOS 알림을 보냅니다. 맨 앞 윈도우에서 보고 있는 패인은 제외합니다. 알림을 클릭하면 해당 패인이 열립니다. zsh 셸 통합(또는 OSC 133 C/D를 보내는 셸)과 알림 권한이 필요합니다.";
+"Keyboard" = "키보드";
+"Press and hold for accents" = "길게 눌러 악센트 문자 입력";
+"When off (default), every key repeats on press-and-hold (the terminal standard). When on, macOS default behavior applies — some keys like a/e show an accent popup on hold instead of repeating. Changes take effect after an app restart." = "끄면(기본값) 모든 키가 길게 누를 때 반복됩니다(터미널의 표준 동작). 켜면 macOS 기본 동작을 따라 a, e 같은 일부 키는 반복되지 않고 악센트 팝업이 나타납니다. 앱을 다시 시작하면 적용됩니다.";
+"Updates" = "업데이트";
+"Automatic Updates" = "자동 업데이트";
+"When on, checks for new versions in the background. You can always check manually via \"Check for Updates…\"." = "켜면 백그라운드에서 새 버전을 확인합니다. \"업데이트 확인…\"으로 언제든 직접 확인할 수 있습니다.";
+"Check for Updates…" = "업데이트 확인…";
+"Permissions" = "권한";
+"Settings File" = "설정 파일";
+"Export Settings…" = "설정 내보내기…";
+"Import Settings…" = "설정 가져오기…";
+"Reset All Settings…" = "모든 설정 재설정…";
+"Export saves every setting on this page and the others — theme, custom colors and keyboard shortcuts included — to one file you can import on another Mac. Window layouts and sessions are not part of it." = "테마, 사용자 설정 색상, 키보드 단축키를 포함한 모든 화면의 설정을 파일 하나로 저장하며, 다른 Mac에서 가져올 수 있습니다. 윈도우 배치와 세션은 포함되지 않습니다.";
+"Reset all settings to their defaults?" = "모든 설정을 기본값으로 재설정할까요?";
+"Reset All Settings" = "모든 설정 재설정";
+"Every setting, including the theme, custom colors and keyboard shortcuts, goes back to its default. Your open windows and sessions are not affected." = "테마, 사용자 설정 색상, 키보드 단축키를 포함한 모든 설정이 기본값으로 돌아갑니다. 열려 있는 윈도우와 세션은 영향을 받지 않습니다.";
+"Setup" = "설치";
+"Command-line tools" = "명령어 라인 도구";
+"Links damson-cli, damson-crew and damson-computer into %@. They are symlinks, so they follow this app when it updates." = "damson-cli, damson-crew, damson-computer를 %@에 연결합니다. 심볼릭 링크라서 이 앱을 업데이트하면 함께 바뀝니다.";
+"a folder on your PATH" = "PATH에 있는 폴더";
+"%@ is not on your PATH — add it to your shell profile: %@" = "PATH에 없는 폴더입니다: %@. 셸 프로파일에 추가하세요: %@";
+"Agent skill" = "에이전트 스킬";
+"Teaches the agent how to drive a run: the plugin for Claude Code, and a /damson-orchestration prompt in ~/.codex/prompts for Codex, which has no plugins. Both are safe to press again to update." = "에이전트에게 작업 실행 방법을 알려 줍니다. Claude Code에는 플러그인을, 플러그인이 없는 Codex에는 ~/.codex/prompts에 /damson-orchestration 프롬프트를 설치합니다. 다시 누르면 업데이트됩니다.";
+"Status hooks" = "상태 훅";
+"Lets panes running Codex or Antigravity show the same status badge and activity as Claude Code, which needs no hook. Adds entries to ~/.codex/hooks.json or ~/.gemini/config/hooks.json and keeps the hooks already there. Codex asks you to approve new hooks with /hooks." = "Codex나 Antigravity를 실행하는 패인에도 Claude Code처럼 상태 배지와 활동이 표시되게 합니다(Claude Code에는 훅이 필요 없음). ~/.codex/hooks.json 또는 ~/.gemini/config/hooks.json에 항목을 추가하고 기존 훅은 그대로 둡니다. Codex에서는 /hooks로 새 훅을 승인해야 합니다.";
+"Status" = "상태";
+"Show agent status badges" = "에이전트 상태 배지 보기";
+"Show a badge in the top-right corner of each agent pane (● working, ❯ running a command, ○ idle, ? waiting for you). Off by default. Tabs still indicate when an agent needs your input." = "에이전트 패인의 오른쪽 위에 배지를 표시합니다(● 작업 중, ❯ 명령 실행 중, ○ 대기 중, ? 응답을 기다리는 중). 기본값은 꺼짐입니다. 꺼져 있어도 에이전트가 응답을 기다리면 탭에 표시됩니다.";
+"Agent" = "에이전트";
+"Command" = "명령";
+"What `damson-crew run` starts when a task does not name its own command. claude, codex, grok and cursor-agent all work." = "작업에 명령이 따로 지정되지 않았을 때 `damson-crew run`이 실행하는 명령입니다. claude, codex, grok, cursor-agent를 쓸 수 있습니다.";
+"Skip permission prompts" = "권한 확인 건너뛰기";
+"Passes --dangerously-skip-permissions to claude, so an agent runs a task through instead of stopping to ask. An agent waiting on an approval is the most common way a run stalls — the tabs look alive while every one of them waits for a keypress." = "claude에 --dangerously-skip-permissions를 전달해, 에이전트가 중간에 묻지 않고 작업을 끝까지 진행합니다. 작업이 멈추는 가장 흔한 이유는 승인을 기다리는 것입니다. 탭은 살아 있는 듯 보여도 모두 키 입력을 기다리고 있을 수 있습니다.";
+"Agents will edit files and run commands without asking. Only claude is affected; other agents spell this differently." = "에이전트가 묻지 않고 파일을 고치고 명령을 실행합니다. claude에만 적용되며, 다른 에이전트는 옵션이 다릅니다.";
+"Windows" = "윈도우";
+"Open each run in a new window" = "실행할 때마다 새로운 윈도우에서 열기";
+"A run's agent tabs open together in a window of their own instead of beside the tabs you are working in. Run the same group again and the new tabs join that window. Override it for one run with damson-crew run --new-window or --no-new-window." = "한 번에 실행한 에이전트 탭들을 지금 작업 중인 탭 옆이 아니라 별도의 윈도우에 모아 엽니다. 같은 그룹을 다시 실행하면 새 탭이 그 윈도우에 추가됩니다. 한 번만 다르게 하려면 damson-crew run --new-window 또는 --no-new-window를 쓰세요.";
+"When an agent is blocked on me" = "에이전트가 내 응답을 기다릴 때";
+"Bring its tab forward" = "해당 탭을 앞으로 가져오기";
+"A blocked agent will not move until you answer it, so this is the one case worth pulling the window in front of you." = "멈춘 에이전트는 응답하기 전까지 진행하지 않으므로, 윈도우를 앞으로 가져올 만한 유일한 경우입니다.";
+"When an agent finishes working" = "에이전트가 작업을 마쳤을 때";
+"Told when an agent that was working goes idle. Claude Code publishes no completion signal for a session in a terminal, so this is \"it stopped\" rather than \"the task is done\" — but without it a run of five finishes in silence. It never steals focus." = "작업하던 에이전트가 대기 상태가 되면 알려 줍니다. Claude Code는 터미널 세션의 완료 신호를 보내지 않으므로 \"작업을 완료했다\"가 아니라 \"멈췄다\"는 뜻입니다. 이 알림이 없으면 다섯 작업이 모두 끝나도 알 수 없습니다. 포커스를 가져가지는 않습니다.";
+"When an agent has gone quiet for" = "에이전트가 조용할 때 알림";
+"off" = "끔";
+"%lld min" = "%lld분";
+"A long \"busy\" is not proof of progress: an agent retrying an overloaded API shows exactly the same status as one doing real work. This reports how long it has been quiet and leaves the judgement to you. 0 turns it off." = "오래 \"작업 중\"이라고 해서 진행되고 있다는 뜻은 아닙니다. 과부하된 API를 재시도하는 에이전트도 실제로 일하는 에이전트와 똑같이 보입니다. 얼마나 오래 조용했는지만 알려 주고 판단은 맡깁니다. 0이면 끕니다.";
+"Worktrees" = "워크트리";
+"Root folder" = "루트 폴더";
+"Beside each repository" = "각 저장소 옆";
+"Where damson-crew makes a git worktree for a task. Leave empty to keep them next to the repository they came from, as <repo>-worktrees." = "damson-crew가 작업용 git 워크트리를 만드는 위치입니다. 비워 두면 원래 저장소 옆에 <저장소>-worktrees로 만듭니다.";
+"Trust new worktrees automatically" = "새 워크트리 자동으로 신뢰";
+"Claude Code asks before working in a git repository it has not seen, and a worktree is a new one every time — so a run of five tasks stops five times. This answers that once, for worktrees damson-crew created itself from a repository you named." = "Claude Code는 처음 보는 git 저장소에서 작업하기 전에 확인을 받습니다. 워크트리는 매번 새로 만들어지므로 다섯 작업을 실행하면 다섯 번 멈춥니다. 켜면 직접 지정한 저장소에서 damson-crew가 만든 워크트리에 한해 대신 답합니다.";
+"Writes ~/.claude.json, keeping a .damson-backup copy. Only Claude Code — codex and cursor-agent have their own prompts." = "~/.claude.json을 수정하고 .damson-backup 사본을 남깁니다. Claude Code에만 적용되며, codex와 cursor-agent는 자체적으로 확인합니다.";
+"installed" = "설치됨";
+"not installed" = "설치 안 됨";
+"points at another copy" = "다른 사본에 연결됨";
+"%lld to update" = "업데이트할 항목 %lld개";
+"name already taken" = "같은 이름의 파일이 있음";
+"missing from this app" = "이 앱에 들어 있지 않음";
+"Reinstall" = "다시 설치";
+"Install" = "설치";
+"Update" = "업데이트";
+"Already up to date in %@." = "%@에 이미 최신 상태로 설치되어 있습니다.";
+"Linked %@ into %@." = "%@ 연결 완료. 위치: %@";
+"%@ already exists and is not a link damson made. Remove it yourself if you want damson's %@ there." = "%@에 damson이 만들지 않은 파일이 이미 있습니다. 그 자리에 damson의 도구(%@)를 설치하려면 직접 지우세요.";
+"This copy of Damson does not contain %@." = "이 Damson에 들어 있지 않은 도구입니다: %@";
+"%@ is not a JSON object damson can merge into. Fix or move it, then try again." = "damson이 항목을 추가할 수 있는 JSON 객체가 아닙니다: %@. 고치거나 옮긴 다음 다시 시도하세요.";
+"%@ status hooks already up to date." = "%@ 상태 훅이 이미 최신 상태입니다.";
+"Added status hooks to %@ — run /hooks in Codex to approve them, then start a new session." = "%@에 상태 훅을 추가했습니다. Codex에서 /hooks를 실행해 승인한 다음 새 세션을 시작하세요.";
+"Added status hooks to %@ — start a new Antigravity session to pick them up." = "%@에 상태 훅을 추가했습니다. 새 Antigravity 세션부터 적용됩니다.";
+"Could not install the status hooks: %@" = "상태 훅을 설치하지 못했습니다: %@";
+"Wrote %@ — type /damson-orchestration in Codex." = "%@에 저장했습니다. Codex에서 /damson-orchestration을 입력하세요.";
+"Codex prompt already up to date." = "Codex 프롬프트가 이미 최신 상태입니다.";
+"Could not write the Codex prompt: %@" = "Codex 프롬프트를 저장하지 못했습니다: %@";
+"Installing…" = "설치하는 중…";
+"Claude Code's `claude` command is not on your PATH." = "Claude Code의 `claude` 명령이 PATH에 없습니다.";
+"%@ — restart Claude Code to pick it up." = "%@ — Claude Code를 다시 시작하면 적용됩니다.";
+"claude plugin failed: %@" = "claude plugin 실패: %@";
+"Behavior" = "동작";
+"Focus follows mouse" = "포커스가 마우스를 따라가기";
+"Move the pointer into a pane to focus it without clicking. Off by default." = "클릭하지 않아도 포인터를 올린 패인으로 포커스가 이동합니다. 기본값은 꺼짐입니다.";
+"Even splits" = "균등 분할";
+"By default, splitting or closing a pane resizes all panes in the same row or column equally. When off, splitting halves the active pane and closing gives its space to a neighbor." = "기본적으로 패인을 나누거나 닫으면 같은 행이나 열에 있는 모든 패인의 크기가 똑같이 조절됩니다. 끄면 나눌 때 활성 패인만 반으로 나뉘고, 닫을 때 그 공간이 이웃 패인으로 넘어갑니다.";
+"Active Pane" = "활성 패인";
+"Indicator" = "표시 방식";
+"Dim Strength" = "어둡게 하는 정도";
+"Dim Color" = "어둡게 하는 색";
+"Custom accent color" = "강조 색상 직접 지정";
+"Border Width" = "테두리 두께";
+"Inactive Windows" = "비활성 윈도우";
+"Dim inactive windows" = "비활성 윈도우 어둡게";
+"Dims every pane of a Damson window while another window or app has focus, so the focused window stands out. Uses the dim strength and color above." = "다른 윈도우나 앱을 쓰는 동안 Damson 윈도우의 모든 패인을 어둡게 해서, 쓰고 있는 윈도우가 눈에 띄게 합니다. 위에서 정한 정도와 색을 씁니다.";
+"Dividers" = "구분선";
+"Custom divider color" = "구분선 색상 직접 지정";
+"Divider Width" = "구분선 두께";
+"The border and divider are drawn over the pane edge, inside the padding, so widths stop at 4 pt to keep text clear." = "테두리와 구분선은 패인 가장자리의 여백 안에 그려집니다. 글자를 가리지 않도록 두께는 4 pt까지만 늘릴 수 있습니다.";
+"Preview" = "미리보기";
+"Preview as inactive window" = "비활성 윈도우로 미리보기";
+"Custom" = "사용자 설정";
+"Red" = "빨간색";
+"Green" = "초록색";
+"Yellow" = "노란색";
+"Blue" = "파란색";
+"Magenta" = "자홍색";
+"Cyan" = "청록색";
+"White" = "흰색";
+"Br %@" = "밝은 %@";
+"Start from" = "시작 테마";
+"Copy preset…" = "프리셋 복사…";
+"Background" = "배경";
+"Foreground" = "전경";
+"None (no display, default)" = "없음(표시하지 않음, 기본값)";
+"Underline (thin)" = "밑줄(얇게)";
+"Thick Underline (thick)" = "굵은 밑줄(두껍게)";
+"Background (highlight)" = "배경(강조)";
+"Background + Underline" = "배경 + 밑줄";
+
+/* damson/TabBarPosition.swift */
+"Top (next to the traffic lights)" = "위쪽(신호등 버튼 옆)";
+"Bottom" = "아래쪽";
+"Left" = "왼쪽";
+"Right" = "오른쪽";
+
+/* damson/TabBarStyle.swift */
+"Compact" = "컴팩트";
+"Standard (always shown)" = "표준(항상 보기)";
+"Auto (when 2+ tabs)" = "자동(탭이 2개 이상일 때)";
+
+/* damson/TabTransitionStyle.swift */
+"Slide (page swipe)" = "슬라이드(페이지 넘기기)";
+"Crossfade (slight push)" = "크로스페이드(살짝 밀기)";
+"None (instant)" = "없음(즉시)";
+
+/* damson/Updater.swift */
+"Check for updates automatically?" = "업데이트를 자동으로 확인할까요?";
+"Damson can look for a new version once a day and tell you when there is one. Nothing is installed until you agree. You can change this in Settings ▸ Advanced." = "Damson이 하루에 한 번 새 버전을 확인해, 있으면 알려 드립니다. 동의하기 전에는 아무것도 설치하지 않습니다. 설정 ▸ 고급에서 바꿀 수 있습니다.";
+"Check Automatically" = "자동으로 확인";
+"Not Now" = "나중에";
+
+/* damson/main.swift */
+"Damson Settings" = "Damson 설정";
+"Quitting will close all %lld tabs/panes." = "종료하면 탭과 패인 %lld개가 모두 닫힙니다.";
+"Quitting will terminate a running process." = "종료하면 실행 중인 프로세스가 중단됩니다.";
+"Quitting will terminate %lld running processes." = "종료하면 실행 중인 프로세스 %lld개가 중단됩니다.";
+"\"Keep sessions running across restarts\" is off, so nothing survives this quit. Turn it on in Settings and Damson can leave running programs in the background and pick them up at the next launch." = "\"재시작해도 세션 계속 실행\"이 꺼져 있어 종료하면 아무것도 남지 않습니다. 설정에서 켜면 실행 중인 프로그램을 백그라운드에 남겨 두고 다음 실행 때 이어서 쓸 수 있습니다.";
+"\"Keep sessions running across restarts\" is off, so nothing survives this quit. Turn it on in Settings and Damson can leave your shells in the background and pick them up at the next launch." = "\"재시작해도 세션 계속 실행\"이 꺼져 있어 종료하면 아무것도 남지 않습니다. 설정에서 켜면 셸을 백그라운드에 남겨 두고 다음 실행 때 이어서 쓸 수 있습니다.";
+"Quit" = "종료";
+"Turn On in Settings…" = "설정에서 켜기…";
+"Don't remind me again" = "다시 알리지 않기";
+"Keep the %lld open tabs/panes?" = "열려 있는 탭과 패인 %lld개를 유지할까요?";
+"\"Keep Sessions & Quit\" keeps their shells running in the background; the next launch picks them up right where they are. \"Quit\" closes them all." = "\"세션 유지하고 종료\"를 선택하면 셸이 백그라운드에서 계속 실행되고, 다음 실행 때 그대로 이어집니다. \"종료\"를 선택하면 모두 닫힙니다.";
+"Keep the running process?" = "실행 중인 프로세스를 유지할까요?";
+"\"Keep Sessions & Quit\" leaves it running in the background; the next launch picks it up right where it is. \"Quit\" terminates it." = "\"세션 유지하고 종료\"를 선택하면 백그라운드에서 계속 실행되고, 다음 실행 때 그대로 이어집니다. \"종료\"를 선택하면 중단됩니다.";
+"Keep the %lld running processes?" = "실행 중인 프로세스 %lld개를 유지할까요?";
+"\"Keep Sessions & Quit\" leaves them running in the background; the next launch picks them up right where they are. \"Quit\" terminates them." = "\"세션 유지하고 종료\"를 선택하면 모두 백그라운드에서 계속 실행되고, 다음 실행 때 그대로 이어집니다. \"종료\"를 선택하면 모두 중단됩니다.";
+"Damson has %lld open tabs/panes." = "Damson에 탭과 패인이 %lld개 열려 있습니다.";
+"Quitting will close them all. Quit anyway?" = "종료하면 모두 닫힙니다. 그래도 종료할까요?";
+"A process is still running." = "아직 실행 중인 프로세스가 있습니다.";
+"Quitting Damson will terminate it. Quit anyway?" = "Damson을 종료하면 이 프로세스도 중단됩니다. 그래도 종료할까요?";
+"%lld processes are still running." = "프로세스 %lld개가 아직 실행 중입니다.";
+"Quitting Damson will terminate them. Quit anyway?" = "Damson을 종료하면 모두 중단됩니다. 그래도 종료할까요?";
+"Keep Sessions & Quit" = "세션 유지하고 종료";
+"Enable Quick Terminal Shortcut (%@)" = "빠른 터미널 단축키 사용(%@)";
+"Restart Damson" = "Damson 재시작";
+"New Claude Code Tab" = "새로운 Claude Code 탭";
+"New Claude Code Pane" = "새로운 Claude Code 패인";
+"Tab %lld" = "탭 %lld";
+"Pane Layouts" = "패인 레이아웃";
+"Tools" = "도구";
+"Agent Activity…" = "에이전트 활동…";
+"Project Summary…" = "프로젝트 요약…";
+"Save Workspace…" = "작업 공간 저장…";
+"Open Workspace…" = "작업 공간 열기…";
+"Delete Workspace…" = "작업 공간 삭제…";
+"Notify When Long Commands Finish" = "오래 걸린 명령이 끝나면 알림";
+"Show/Hide Quick Terminal" = "빠른 터미널 보기/가리기";
+"Enable Quick Terminal Shortcut" = "빠른 터미널 단축키 사용";
+"Computer Control…" = "컴퓨터 제어…";
+"The quick-terminal shortcut %@ could not be registered. %@" = "빠른 터미널 단축키(%@)를 등록하지 못했습니다. %@";
+"Unknown folder" = "알 수 없는 폴더";
+"Pane" = "패인";
+"Command Palette" = "명령 팔레트";
+"Agent Activity — explicit reports, not inferred completion" = "에이전트 활동 — 직접 보고한 상태이며, 완료를 추측하지 않습니다";
+"Save Workspace" = "작업 공간 저장";
+"Save folders, tab names, and pane layout. Reopening starts fresh shells." = "폴더, 탭 이름, 패인 배치를 저장합니다. 다시 열면 셸은 새로 시작됩니다.";
+"Workspace name" = "작업 공간 이름";
+"Save" = "저장";
+"Enter a workspace name." = "작업 공간 이름을 입력하세요.";
+"Replace workspace “%@”?" = "“%@” 작업 공간을 대치할까요?";
+"Its saved layout is replaced with this window's. Running sessions are not affected." = "저장된 배치가 이 윈도우의 배치로 바뀝니다. 실행 중인 세션은 영향을 받지 않습니다.";
+"Replace" = "대치";
+"No saved workspaces yet. Use Tools → Save Workspace." = "저장된 작업 공간이 없습니다. 도구 → 작업 공간 저장으로 만들 수 있습니다.";
+"Delete saved layout; running sessions are preserved" = "저장된 배치를 삭제합니다. 실행 중인 세션은 유지됩니다";
+"Open %lld tabs in a new window" = "새로운 윈도우에서 탭 %lld개 열기";
+"Delete workspace “%@”?" = "“%@” 작업 공간을 삭제할까요?";
+"Delete" = "삭제";
+"This workspace has no tabs." = "이 작업 공간에는 탭이 없습니다.";
+"These folders no longer exist, so their panes opened in the nearest parent folder that does (or your home folder):" = "다음 폴더가 더 이상 없어서, 해당 패인을 남아 있는 가장 가까운 상위 폴더(또는 홈 폴더)에서 열었습니다:";
+"Delete Workspace" = "작업 공간 삭제";
+"Open Workspace" = "작업 공간 열기";
+
+/* Settings catalogue and sidebar */
+"Font size" = "서체 크기";
+"Light theme" = "라이트 테마";
+"Custom theme colors" = "사용자 설정 테마 색상";
+"Tab bar" = "탭 막대";
+"Tab bar position" = "탭 막대 위치";
+"Auto-hide tab sidebar" = "탭 사이드바 자동으로 가리기";
+"Always show scrollbar" = "스크롤 막대 항상 보기";
+"Tab transition" = "탭 전환 효과";
+"New tab directory" = "새로운 탭의 디렉터리";
+"Horizontal padding" = "가로 여백";
+"Vertical padding" = "세로 여백";
+"Background opacity" = "배경 불투명도";
+"Background blur" = "배경 흐리게";
+"Background blur amount" = "배경 흐림 정도";
+"Quick-terminal shortcut" = "빠른 터미널 단축키";
+"Active pane indicator" = "활성 패인 표시 방식";
+"Dim strength" = "어둡게 하는 정도";
+"Dim color" = "어둡게 하는 색";
+"Border width" = "테두리 두께";
+"Divider width" = "구분선 두께";
+"Screen effect" = "화면 효과";
+"Effect intensity" = "효과 강도";
+"Typing animation" = "입력 애니메이션";
+"Delete animation" = "삭제 애니메이션";
+"Scrollback lines" = "스크롤백 줄 수";
+"Cursor shape" = "커서 모양";
+"Cursor blink" = "커서 깜빡임";
+"Cursor motion" = "커서 움직임";
+"IME composition style" = "입력기 조합 스타일";
+"TUI scroll speed" = "TUI 스크롤 속도";
+"Keyboard shortcuts" = "키보드 단축키";
+"Shortcuts" = "단축키";
+"Agent command" = "에이전트 명령";
+"Notify when an agent is blocked" = "에이전트가 응답을 기다리면 알림";
+"Bring a blocked agent's tab forward" = "응답을 기다리는 에이전트의 탭을 앞으로 가져오기";
+"Notify when an agent finishes" = "에이전트가 작업을 마치면 알림";
+"Quiet agent alert" = "조용한 에이전트 알림";
+"Worktree root folder" = "워크트리 루트 폴더";
+"Automatic updates" = "자동 업데이트";
+"Appearance" = "모양";
+"Panes" = "패인";
+"Effects" = "효과";
+"Terminal" = "터미널";
+"Keys" = "단축키";
+"Agents" = "에이전트";
+"Advanced" = "고급";
