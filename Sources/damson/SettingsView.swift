@@ -1206,11 +1206,14 @@ struct CustomThemeEditor: View {
     let onChange: () -> Void
     @State private var data: CustomThemeData = CustomTheme.load()
 
-    private static let ansiNames = ["Black", "Red", "Green", "Yellow", "Blue", "Magenta", "Cyan", "White"]
+    private static let ansiNames = [
+        localized("Black"), localized("Red"), localized("Green"), localized("Yellow"),
+        localized("Blue"), localized("Magenta"), localized("Cyan"), localized("White"),
+    ]
 
     /// "1 Red", "9 Br Red".
     private func ansiName(_ i: Int) -> String {
-        let name = localized(Self.ansiNames[i % 8])
+        let name = Self.ansiNames[i % 8]
         return "\(i) " + (i < 8 ? name : String(localized: "Br \(name)"))
     }
 
