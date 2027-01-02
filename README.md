@@ -41,6 +41,9 @@ Right-click inside a terminal for copy/paste, select all, copy last command outp
 (requires shell integration), find, return to the prompt, working-folder actions,
 and pane splits.
 
+Drop files or folders on a pane to type their paths there, escaped for the shell.
+Agents such as Claude Code take a dropped image the same way.
+
 Hold **⌘** over a web link or an existing local path to highlight it, then click
 to open it in the default app. You can click any highlighted row of a wrapped
 link, even when a terminal program handles mouse input.
